@@ -1,6 +1,7 @@
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using DG.Tweening;
+using LitMotion;
+using LitMotion.Extensions;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -36,19 +37,18 @@ public sealed class PauseViewButtonGroup : MonoBehaviour
       _originalPosition ??= transform.localPosition;
       transform.localPosition -= positionOffset;
       var moveTask =
-        transform.DOLocalMove(
-          endValue: (Vector3)_originalPosition,
-          duration: fadeInSeconds
-        ).SetEase(Ease.OutQuad)
-        .WithCancellation(ct);
+        LMotion.Create(
+          transform.localPosition,
+          (Vector3)_originalPosition,
+          fadeInSeconds
+        ).WithEase(Ease.OutQuad)
+        .BindToLocalPosition(transform)
+        .ToUniTask(ct);
       var fadeInTask =
-        DOTween.To(
-          getter: () => group.alpha,
-          setter: x => group.alpha = x,
-          endValue: 1f,
-          duration: fadeInSeconds
-        ).SetEase(Ease.InOutQuad)
-        .WithCancellation(ct);
+        LMotion.Create(group.alpha, 1f, fadeInSeconds)
+          .WithEase(Ease.InOutQuad)
+          .Bind(x => group.alpha = x)
+          .ToUniTask(ct);
       await UniTask.WhenAll(moveTask, fadeInTask);
     }
     finally
@@ -64,19 +64,18 @@ public sealed class PauseViewButtonGroup : MonoBehaviour
     group.blocksRaycasts = false;
     _originalPosition ??= transform.localPosition;
     var moveTask =
-      transform.DOLocalMove(
-        endValue: (Vector3)_originalPosition - positionOffset,
-        duration: fadeOutSeconds
-      ).SetEase(Ease.OutQuad)
-      .WithCancellation(ct);
+      LMotion.Create(
+        transform.localPosition,
+        (Vector3)_originalPosition - positionOffset,
+        fadeOutSeconds
+      ).WithEase(Ease.OutQuad)
+      .BindToLocalPosition(transform)
+      .ToUniTask(ct);
     var fadeOutTask =
-      DOTween.To(
-        getter: () => group.alpha,
-        setter: x => group.alpha = x,
-        endValue: 0f,
-        duration: fadeOutSeconds
-      ).SetEase(Ease.InOutQuad)
-      .WithCancellation(ct);
+      LMotion.Create(group.alpha, 0f, fadeOutSeconds)
+        .WithEase(Ease.InOutQuad)
+        .Bind(x => group.alpha = x)
+        .ToUniTask(ct);
     await UniTask.WhenAll(moveTask, fadeOutTask);
   }
 

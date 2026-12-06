@@ -141,8 +141,8 @@ MonoBehaviour:
   rewindDurationMultiplier: 0.5
   walkSeconds: 0.2
   walkSound: {fileID: 0}
-  walkEase: 6
-  walkEaseRewind: 5
+  walkEase: 5
+  walkEaseRewind: 4
   gravityAcceleration: 9.8
   climbApexOffset: 0.15
   climbDurationMultiplier: 0.6

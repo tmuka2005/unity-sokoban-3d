@@ -1,6 +1,5 @@
-using System.Threading;
-using Cysharp.Threading.Tasks;
-using DG.Tweening;
+using LitMotion;
+using LitMotion.Extensions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -22,7 +21,9 @@ public sealed class PauseViewButtonAnimator : MonoBehaviour, IPointerEnterHandle
   [SerializeField]
   private float animationSeconds = 0.1f;
 
-  private CancellationTokenSource cts = null;
+  private MotionHandle scaleMotion;
+
+  private MotionHandle colorMotion;
 
   private Vector3? originalScale = null;
 
@@ -35,49 +36,33 @@ public sealed class PauseViewButtonAnimator : MonoBehaviour, IPointerEnterHandle
       return;
     }
 
-    cts?.Cancel();
-    var newCts = new CancellationTokenSource();
-    cts = newCts;
     originalScale ??= text.transform.localScale;
-
-    text.transform
-      .DOScale(
-        endValue: (Vector3)originalScale * scaleMultiplier,
-        duration: animationSeconds
-      ).WithCancellation(newCts.Token)
-      .Forget();
-
     originalColor ??= text.color;
-    DOTween.To(
-      getter: () => text.color,
-      setter: x => text.color = x,
-      endValue: hoverColor,
-      duration: animationSeconds
-    ).WithCancellation(newCts.Token)
-    .Forget();
+    Animate((Vector3)originalScale * scaleMultiplier, hoverColor);
   }
 
   public void OnPointerExit(PointerEventData eventData)
   {
-    cts?.Cancel();
-    var newCts = new CancellationTokenSource();
-    cts = newCts;
-
     originalScale ??= text.transform.localScale;
-    text.transform
-      .DOScale(
-        endValue: (Vector3)originalScale,
-        duration: animationSeconds
-      ).WithCancellation(newCts.Token)
-      .Forget();
-
     originalColor ??= text.color;
-    DOTween.To(
-      getter: () => text.color,
-      setter: x => text.color = x,
-      endValue: (Color)originalColor,
-      duration: animationSeconds
-    ).WithCancellation(newCts.Token)
-    .Forget();
+    Animate((Vector3)originalScale, (Color)originalColor);
+  }
+
+  private void Animate(Vector3 scale, Color color)
+  {
+    scaleMotion.TryCancel();
+    colorMotion.TryCancel();
+
+    scaleMotion =
+      LMotion.Create(text.transform.localScale, scale, animationSeconds)
+        .WithEase(Ease.OutQuad)
+        .BindToLocalScale(text.transform)
+        .AddTo(this);
+
+    colorMotion =
+      LMotion.Create(text.color, color, animationSeconds)
+        .WithEase(Ease.OutQuad)
+        .Bind(x => text.color = x)
+        .AddTo(this);
   }
 }

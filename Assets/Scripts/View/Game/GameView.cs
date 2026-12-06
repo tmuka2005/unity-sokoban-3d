@@ -4,7 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using DG.Tweening;
+using LitMotion;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -242,12 +242,10 @@ public sealed class GameView : MonoBehaviour
       {
         musicSource.Stop();
         gameClearSound.Play();
-        await DOTween.To(
-          () => gameClearOverlay.alpha,
-          x => gameClearOverlay.alpha = x,
-          0.9f,
-          2f
-        ).WithCancellation(ct);
+        await LMotion.Create(gameClearOverlay.alpha, 0.9f, 2f)
+          .WithEase(Ease.OutQuad)
+          .Bind(x => gameClearOverlay.alpha = x)
+          .ToUniTask(ct);
         await UniTask.Delay(1000, cancellationToken: ct);
         transitionParent.CreateChild(returnTransitionPrefab, out var transition);
         return async ct1 => await transition.CoverAsync(ct1);

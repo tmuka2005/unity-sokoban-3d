@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using DG.Tweening;
+using LitMotion;
 using TatsuyaMukai.ClosedSwitch;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -44,12 +44,10 @@ public sealed class PauseView : MonoBehaviour
       audio.pitch = showSoundPitch;
       audio.PlayOneShot(showSound);
 
-      await DOTween.To(
-        getter: () => overlay.alpha,
-        setter: x => overlay.alpha = x,
-        endValue: 1f,
-        duration: fadeInSeconds
-      ).WithCancellation(ct);
+      await LMotion.Create(overlay.alpha, 1f, fadeInSeconds)
+        .WithEase(Ease.OutQuad)
+        .Bind(x => overlay.alpha = x)
+        .ToUniTask(ct);
       overlay.interactable = true;
       overlay.blocksRaycasts = true;
       await buttonGroup.FadeInAsync(ct);
@@ -102,12 +100,10 @@ public sealed class PauseView : MonoBehaviour
       {
         await buttonGroup.FadeOutAsync(innerCt);
 
-        await DOTween.To(
-          getter: () => overlay.alpha,
-          setter: x => overlay.alpha = x,
-          endValue: 0f,
-          duration: fadeOutSeconds
-        ).WithCancellation(innerCt);
+        await LMotion.Create(overlay.alpha, 0f, fadeOutSeconds)
+          .WithEase(Ease.OutQuad)
+          .Bind(x => overlay.alpha = x)
+          .ToUniTask(innerCt);
 
         return new Result.Resume();
       }

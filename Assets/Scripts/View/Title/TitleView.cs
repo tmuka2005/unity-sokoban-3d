@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using DG.Tweening;
+using LitMotion;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -70,13 +70,10 @@ public sealed class TitleView : MonoBehaviour
     {
       await fadeIn(ct);
       instantiated.music.Play();
-      await DOTween.To(
-        () => instantiated.overlay.alpha,
-        x => instantiated.overlay.alpha = x,
-        1f,
-        overlayShowSeconds
-      ).SetEase(overlayEase)
-        .WithCancellation(ct);
+      await LMotion.Create(instantiated.overlay.alpha, 1f, overlayShowSeconds)
+        .WithEase(overlayEase)
+        .Bind(x => instantiated.overlay.alpha = x)
+        .ToUniTask(ct);
       instantiated.overlay.blocksRaycasts = true;
       instantiated.overlay.interactable = true;
       return await instantiated.WaitForActionAsync(parent, ct);

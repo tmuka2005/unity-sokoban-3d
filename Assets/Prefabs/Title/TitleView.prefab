@@ -3557,7 +3557,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TitleView
   overlay: {fileID: 1945249170236772779}
-  overlayEase: 5
+  overlayEase: 4
   overlayShowSeconds: 2
   music: {fileID: 5154148094518942883}
   submitSound: {fileID: 4478971836594646995}

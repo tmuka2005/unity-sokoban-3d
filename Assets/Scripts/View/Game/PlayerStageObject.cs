@@ -1,6 +1,7 @@
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using DG.Tweening;
+using LitMotion;
+using LitMotion.Extensions;
 using UnityEngine;
 
 public class PlayerStageObject : StageObject
@@ -19,7 +20,7 @@ public class PlayerStageObject : StageObject
 
   [SerializeField] private float bumpHeight = 0.4f;
 
-  private Tween _rotateTween;
+  private MotionHandle _rotateMotion;
 
   public async UniTask TurnAsync(
     GameStage.Direction direction,
@@ -27,13 +28,18 @@ public class PlayerStageObject : StageObject
   )
   {
     var lookRotation = Quaternion.LookRotation(VectorOf(direction));
-    _rotateTween?.Kill();
+    _rotateMotion.TryCancel();
     try
     {
-      _rotateTween =
-        transform
-          .DOLocalRotateQuaternion(lookRotation, rotateAnimationSeconds);
-      await _rotateTween.WithCancellation(ct);
+      _rotateMotion =
+        LMotion.Create(transform.localRotation, lookRotation, rotateAnimationSeconds)
+          .WithEase(Ease.OutQuad)
+          .BindToLocalRotation(transform);
+      await _rotateMotion.ToUniTask(
+        CancelBehavior.Cancel,
+        cancelAwaitOnMotionCanceled: false,
+        ct
+      );
     }
     finally
     {
@@ -48,27 +54,28 @@ public class PlayerStageObject : StageObject
   {
     var origin = transform.localPosition;
     var bumpAt = origin + VectorOf(direction) * bumpDistance;
-    var walk = LinearMoveXZ((bumpAt.x, bumpAt.z), bumpSeconds);
+    var walk = LinearMoveXZ((origin.x, origin.z), (bumpAt.x, bumpAt.z), bumpSeconds);
     var arc = MoveArc(bumpAt.y + bumpHeight, origin.y, 1f);
-    var drawBack = LinearMoveXZ((origin.x, origin.z), arc.Duration());
+    var drawBack = LinearMoveXZ((bumpAt.x, bumpAt.z), (origin.x, origin.z), arc.Duration);
     var animation =
-      DOTween.Sequence()
+      LSequence.Create()
         .Append(walk)
-        .JoinCallback(() =>
+        .Join(Callback(() =>
         {
           if (walkSound)
           {
             walkSound.Play();
           }
-        }).Append(arc)
+        })).Append(arc)
         .Join(drawBack)
-        .JoinCallback(() =>
+        .Join(Callback(() =>
         {
           if (bumpSound)
           {
             bumpSound.Play();
           }
-        });
+        }))
+        .Run();
     await AnimateAsync(
       () => (animation, origin),
       ct

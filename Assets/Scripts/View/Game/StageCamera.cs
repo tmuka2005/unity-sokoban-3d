@@ -1,6 +1,7 @@
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using DG.Tweening;
+using LitMotion;
+using LitMotion.Extensions;
 using UnityEngine;
 
 public sealed class StageCamera : MonoBehaviour
@@ -23,7 +24,7 @@ public sealed class StageCamera : MonoBehaviour
   [SerializeField]
   private Ease compassEase = Ease.OutBounce;
 
-  private Tween _compassTween;
+  private MotionHandle _compassMotion;
 
   [SerializeField]
   private float animationSeconds = 1.5f;
@@ -67,7 +68,11 @@ public sealed class StageCamera : MonoBehaviour
     var newYaw = yaw + deltaYaw;
     var newPitch = pitchLimitDegrees.Clamp(pitch + deltaPitch);
     pivot.transform.localEulerAngles = new Vector3(newPitch, newYaw, roll);
-    await RotateCompassNeedle().WithCancellation(ct);
+    await RotateCompassNeedle().ToUniTask(
+      CancelBehavior.Cancel,
+      cancelAwaitOnMotionCanceled: false,
+      ct
+    );
   }
 
   public GameStage.Direction CameraLocalInput(GameStage.Direction world)
@@ -97,9 +102,9 @@ public sealed class StageCamera : MonoBehaviour
     return radius / Mathf.Sin(minFov / 2f);
   }
 
-  private Tween RotateCompassNeedle()
+  private MotionHandle RotateCompassNeedle()
   {
-    _compassTween?.Kill();
+    _compassMotion.TryCancel();
     var angles = pivot.localEulerAngles;
     var needleYaw = -angles.y - compassNeedle.localEulerAngles.y;
     while (needleYaw < -180f)
@@ -120,22 +125,19 @@ public sealed class StageCamera : MonoBehaviour
     {
       needlePivotYaw -= 360f;
     }
-    return _compassTween = DOTween.Sequence()
-      .Join(
-        compassNeedle
-          .DOLocalRotate(
-            new Vector3(0f, needleYaw, 0f),
-            animationSeconds,
-            RotateMode.LocalAxisAdd
-          ).SetEase(compassEase)
-      ).Join(
-        compassNeedlePivot
-          .DOLocalRotate(
-            new Vector3(0f, needlePivotYaw, 0f),
-            animationSeconds,
-            RotateMode.LocalAxisAdd
-          ).SetEase(compassEase)
-      );
+    return _compassMotion = LSequence.Create()
+      .Join(RotateLocalY(compassNeedle, needleYaw))
+      .Join(RotateLocalY(compassNeedlePivot, needlePivotYaw))
+      .Run()
+      .AddTo(this);
+  }
+
+  private MotionHandle RotateLocalY(Transform target, float deltaYaw)
+  {
+    var start = target.localRotation;
+    return LMotion.Create(0f, deltaYaw, animationSeconds)
+      .WithEase(compassEase)
+      .Bind(yaw => target.localRotation = start * Quaternion.Euler(0f, yaw, 0f));
   }
 
   private static int RotationOf(float yaw) => (int)((yaw + 45f) / 90);

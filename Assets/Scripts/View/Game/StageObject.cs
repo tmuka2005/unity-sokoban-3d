@@ -4,7 +4,8 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using DG.Tweening;
+using LitMotion;
+using LitMotion.Extensions;
 using UnityEngine;
 
 public class StageObject : MonoBehaviour
@@ -36,7 +37,7 @@ public class StageObject : MonoBehaviour
   [SerializeField]
   private float climbDurationMultiplier = 0.6f;
 
-  private Tween _tween;
+  private MotionHandle _motion;
 
   public IReadOnlyCollection<GameStage.Rule> Rules => rules.Distinct().ToImmutableList();
 
@@ -99,9 +100,10 @@ public class StageObject : MonoBehaviour
     var arc = MoveArc(apexY, target.y, multiplier);
     await AnimateAsync(
       () => (
-        DOTween.Sequence()
+        LSequence.Create()
           .Join(arc)
-          .Join(LinearMoveXZ((target.x, target.z), arc.Duration())),
+          .Join(LinearMoveXZ((start.x, start.z), (target.x, target.z), arc.Duration))
+          .Run(),
         target
       ),
       ct
@@ -109,15 +111,19 @@ public class StageObject : MonoBehaviour
   }
 
   protected async UniTask AnimateAsync(
-    Func<(Tween, Vector3 target)> animation,
+    Func<(MotionHandle, Vector3 target)> animation,
     CancellationToken ct)
   {
-    _tween?.Kill();
-    var (tween, target) = animation();
+    _motion.TryCancel();
+    var (motion, target) = animation();
     try
     {
-      _tween = tween;
-      await _tween.WithCancellation(ct);
+      _motion = motion;
+      await _motion.ToUniTask(
+        CancelBehavior.Cancel,
+        cancelAwaitOnMotionCanceled: false,
+        ct
+      );
     }
     finally
     {
@@ -125,55 +131,55 @@ public class StageObject : MonoBehaviour
     }
   }
 
-  protected Tween LinearMoveXZ((float x, float z) target, float duration) =>
-    DOTween.Sequence()
-      .Join(
-        transform.DOLocalMoveX(target.x, duration).SetEase(Ease.Linear)
-      ).Join(
-        transform.DOLocalMoveZ(target.z, duration).SetEase(Ease.Linear)
-      );
+  protected MotionHandle LinearMoveXZ(
+    (float x, float z) from,
+    (float x, float z) to,
+    float duration
+  ) =>
+    LMotion.Create(new Vector2(from.x, from.z), new Vector2(to.x, to.z), duration)
+      .BindToLocalPositionXZ(transform);
 
-  protected (Tween, Vector3) Walk(
+  protected static MotionHandle Callback(Action action) =>
+    LMotion.Create(0f, 0f, 0f).WithOnComplete(action).RunWithoutBinding();
+
+  protected (MotionHandle, Vector3) Walk(
     ((float x, float z) past, (float x, float z) current) movement,
     bool rewind
   )
   {
     var targetX = rewind ? movement.past.x : movement.current.x;
     var targetZ = rewind ? movement.past.z : movement.current.z;
-    var tween =
-      DOTween.Sequence()
-        .Append(
-          transform
-            .DOLocalMoveX(targetX, walkSeconds * DurationMultiplierOf(rewind))
-            .SetEase(rewind ? walkEaseRewind : walkEase)
-        ).Join(
-          transform
-            .DOLocalMoveZ(targetZ, walkSeconds * DurationMultiplierOf(rewind))
-            .SetEase(rewind ? walkEaseRewind : walkEase)
-        );
-    return (tween, new Vector3(targetX, transform.localPosition.y, targetZ));
+    var from = transform.localPosition;
+    var motion =
+      LMotion.Create(
+          new Vector2(from.x, from.z),
+          new Vector2(targetX, targetZ),
+          walkSeconds * DurationMultiplierOf(rewind)
+        ).WithEase(rewind ? walkEaseRewind : walkEase)
+        .BindToLocalPositionXZ(transform);
+    return (motion, new Vector3(targetX, from.y, targetZ));
   }
 
-  private Tween FreeFall(
+  private MotionHandle FreeFall(
     float fromY,
     float toY,
     float durationMultiplier
   )
   {
     return
-      transform
-        .DOLocalMoveY(toY,
-          FreeFallSeconds(fromY, toY) * durationMultiplier)
-        .SetEase(fromY < toY ? Ease.OutQuad : Ease.InQuad);
+      LMotion.Create(fromY, toY, FreeFallSeconds(fromY, toY) * durationMultiplier)
+        .WithEase(fromY < toY ? Ease.OutQuad : Ease.InQuad)
+        .BindToLocalPositionY(transform);
   }
 
-  protected Tween MoveArc(
+  protected MotionHandle MoveArc(
     float apex,
     float target,
     float durationMultiplier
-  ) => DOTween.Sequence()
+  ) => LSequence.Create()
     .Append(FreeFall(transform.localPosition.y, apex, durationMultiplier))
-    .Append(FreeFall(apex, target, durationMultiplier));
+    .Append(FreeFall(apex, target, durationMultiplier))
+    .Run();
 
   private float FreeFallSeconds(float y0, float y1) =>
     Mathf.Sqrt(2 * Mathf.Abs(y1 - y0) / gravityAcceleration);

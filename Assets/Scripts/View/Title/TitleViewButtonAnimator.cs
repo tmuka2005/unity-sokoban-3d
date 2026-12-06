@@ -1,6 +1,5 @@
-using System.Threading;
-using Cysharp.Threading.Tasks;
-using DG.Tweening;
+using LitMotion;
+using LitMotion.Extensions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -22,7 +21,9 @@ public sealed class TitleViewButtonAnimator : MonoBehaviour, IPointerEnterHandle
   [SerializeField]
   private float animationSeconds = 0.1f;
 
-  private CancellationTokenSource _cts;
+  private MotionHandle _scaleMotion;
+
+  private MotionHandle _colorMotion;
 
   private Vector3? _originalScale;
 
@@ -35,49 +36,33 @@ public sealed class TitleViewButtonAnimator : MonoBehaviour, IPointerEnterHandle
       return;
     }
 
-    _cts?.Cancel();
-    var newCts = new CancellationTokenSource();
-    _cts = newCts;
     _originalScale ??= text.transform.localScale;
-
-    text.transform
-      .DOScale(
-        endValue: (Vector3)_originalScale * scaleMultiplier,
-        duration: animationSeconds
-      ).WithCancellation(newCts.Token)
-      .Forget();
-
     _originalColor ??= text.color;
-    DOTween.To(
-      getter: () => text.color,
-      setter: x => text.color = x,
-      endValue: hoverColor,
-      duration: animationSeconds
-    ).WithCancellation(newCts.Token)
-    .Forget();
+    Animate((Vector3)_originalScale * scaleMultiplier, hoverColor);
   }
 
   public void OnPointerExit(PointerEventData eventData)
   {
-    _cts?.Cancel();
-    var newCts = new CancellationTokenSource();
-    _cts = newCts;
-
     _originalScale ??= text.transform.localScale;
-    text.transform
-      .DOScale(
-        endValue: (Vector3)_originalScale,
-        duration: animationSeconds
-      ).WithCancellation(newCts.Token)
-      .Forget();
-
     _originalColor ??= text.color;
-    DOTween.To(
-      getter: () => text.color,
-      setter: x => text.color = x,
-      endValue: (Color)_originalColor,
-      duration: animationSeconds
-    ).WithCancellation(newCts.Token)
-    .Forget();
+    Animate((Vector3)_originalScale, (Color)_originalColor);
+  }
+
+  private void Animate(Vector3 scale, Color color)
+  {
+    _scaleMotion.TryCancel();
+    _colorMotion.TryCancel();
+
+    _scaleMotion =
+      LMotion.Create(text.transform.localScale, scale, animationSeconds)
+        .WithEase(Ease.OutQuad)
+        .BindToLocalScale(text.transform)
+        .AddTo(this);
+
+    _colorMotion =
+      LMotion.Create(text.color, color, animationSeconds)
+        .WithEase(Ease.OutQuad)
+        .Bind(x => text.color = x)
+        .AddTo(this);
   }
 }

@@ -151,8 +151,8 @@ MonoBehaviour:
   overlay: {fileID: 1889347677999348033}
   fadeInSeconds: 2
   fadeOutSeconds: 2
-  fadeInEase: 5
-  fadeOutEase: 4
+  fadeInEase: 4
+  fadeOutEase: 3
 --- !u!1 &6762055655604886490
 GameObject:
   m_ObjectHideFlags: 0

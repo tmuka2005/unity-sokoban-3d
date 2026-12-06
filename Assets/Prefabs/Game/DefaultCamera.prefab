@@ -970,7 +970,7 @@ MonoBehaviour:
   compassNeedle: {fileID: 8778487203668301180}
   compassNeedlePivot: {fileID: 2115740842548316269}
   compassPitch: -25
-  compassEase: 30
+  compassEase: 29
   animationSeconds: 1.5
   distanceMultiplier: 0.6
   initialPitchFactor: 0.75

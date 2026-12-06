@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using DG.Tweening;
+using LitMotion;
 using UnityEngine;
 
 public sealed class FadingTransitionView : TransitionView
@@ -23,7 +23,6 @@ public sealed class FadingTransitionView : TransitionView
 
   public override Func<CancellationToken, UniTask> CoverInstant()
   {
-    overlay.DOKill();
     overlay.gameObject.SetActive(true);
     overlay.blocksRaycasts = true;
     overlay.alpha = 1f;
@@ -35,18 +34,14 @@ public sealed class FadingTransitionView : TransitionView
   {
     try
     {
-      overlay.DOKill();
       overlay.alpha = 0f;
       overlay.gameObject.SetActive(true);
       overlay.blocksRaycasts = true;
 
-      await DOTween.To(
-        getter: () => overlay.alpha,
-        setter: x => overlay.alpha = x,
-        endValue: 1f,
-        duration: fadeOutSeconds
-      ).SetEase(fadeOutEase)
-      .WithCancellation(ct);
+      await LMotion.Create(0f, 1f, fadeOutSeconds)
+        .WithEase(fadeOutEase)
+        .Bind(x => overlay.alpha = x)
+        .ToUniTask(ct);
 
       return RevealAsync;
     }
@@ -62,17 +57,13 @@ public sealed class FadingTransitionView : TransitionView
     {
       return;
     }
-    overlay.DOKill();
     overlay.alpha = 1f;
     overlay.blocksRaycasts = true;
     overlay.gameObject.SetActive(true);
-    await DOTween.To(
-      getter: () => overlay.alpha,
-      setter: x => overlay.alpha = x,
-      endValue: 0f,
-      duration: fadeInSeconds
-    ).SetEase(fadeInEase)
-    .WithCancellation(ct);
+    await LMotion.Create(1f, 0f, fadeInSeconds)
+      .WithEase(fadeInEase)
+      .Bind(x => overlay.alpha = x)
+      .ToUniTask(ct);
     Destroy(gameObject);
   }
 }
