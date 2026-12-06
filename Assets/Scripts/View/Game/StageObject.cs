@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using System.Threading;
-using Cysharp.Threading.Tasks;
 using LitMotion;
 using LitMotion.Extensions;
 using UnityEngine;
@@ -41,27 +39,22 @@ public class StageObject : MonoBehaviour
 
   public IReadOnlyCollection<GameStage.Rule> Rules => rules.Distinct().ToImmutableList();
 
-  public async UniTask WalkAsync(
+  public AsyncAction WalkAsync(
     ((float x, float z) past, (float x, float z) current) movement,
-    bool rewind,
-    CancellationToken ct
-  )
+    bool rewind
+  ) => async ct =>
   {
     if (walkSound)
     {
       walkSound.Play();
     }
-    await AnimateAsync(
-      () => Walk(movement, rewind),
-      ct
-    );
-  }
+    await AnimateAsync(() => Walk(movement, rewind)).Dispatch(ct);
+  };
 
-  public async UniTask FallAsync(
+  public AsyncAction FallAsync(
     (float pastY, float currentY) movement,
-    bool rewind,
-    CancellationToken ct
-  )
+    bool rewind
+  ) => async ct =>
   {
     var (pastY, currentY) = (movement.pastY, movement.currentY);
     var target =
@@ -78,16 +71,14 @@ public class StageObject : MonoBehaviour
           DurationMultiplierOf(rewind)
         ),
         target
-      ),
-      ct
-    );
-  }
+      )
+    ).Dispatch(ct);
+  };
 
-  public async UniTask ClimbAsync(
+  public AsyncAction ClimbAsync(
     (Vector3 past, Vector3 current) movement,
-    bool rewind,
-    CancellationToken ct
-  )
+    bool rewind
+  ) => async ct =>
   {
     if (walkSound)
     {
@@ -105,21 +96,20 @@ public class StageObject : MonoBehaviour
           .Join(LinearMoveXZ((start.x, start.z), (target.x, target.z), arc.Duration))
           .Run(),
         target
-      ),
-      ct
-    );
-  }
+      )
+    ).Dispatch(ct);
+  };
 
-  protected async UniTask AnimateAsync(
-    Func<(MotionHandle, Vector3 target)> animation,
-    CancellationToken ct)
+  protected AsyncAction AnimateAsync(
+    Func<(MotionHandle, Vector3 target)> animation
+  ) => async ct =>
   {
     _motion.TryCancel();
     var (motion, target) = animation();
     try
     {
       _motion = motion;
-      await _motion.ToUniTask(
+      await _motion.ToValueTask(
         CancelBehavior.Cancel,
         cancelAwaitOnMotionCanceled: false,
         ct
@@ -129,7 +119,7 @@ public class StageObject : MonoBehaviour
     {
       transform.localPosition = target;
     }
-  }
+  };
 
   protected MotionHandle LinearMoveXZ(
     (float x, float z) from,

@@ -1,5 +1,3 @@
-using System.Threading;
-using Cysharp.Threading.Tasks;
 using LitMotion;
 using LitMotion.Extensions;
 using UnityEngine;
@@ -52,11 +50,7 @@ public sealed class StageCamera : MonoBehaviour
     RotateCompassNeedle().Complete();
   }
 
-  public async UniTask OrbitAsync(
-    CancellationToken ct,
-    float deltaYaw = 0f,
-    float deltaPitch = 0f
-  )
+  public void Orbit(float deltaYaw, float deltaPitch)
   {
     var yaw = pivot.transform.localEulerAngles.y;
     var pitch = pivot.transform.localEulerAngles.x;
@@ -68,11 +62,7 @@ public sealed class StageCamera : MonoBehaviour
     var newYaw = yaw + deltaYaw;
     var newPitch = pitchLimitDegrees.Clamp(pitch + deltaPitch);
     pivot.transform.localEulerAngles = new Vector3(newPitch, newYaw, roll);
-    await RotateCompassNeedle().ToUniTask(
-      CancelBehavior.Cancel,
-      cancelAwaitOnMotionCanceled: false,
-      ct
-    );
+    RotateCompassNeedle();
   }
 
   public GameStage.Direction CameraLocalInput(GameStage.Direction world)

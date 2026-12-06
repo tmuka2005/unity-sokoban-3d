@@ -1,5 +1,3 @@
-using System.Threading;
-using Cysharp.Threading.Tasks;
 using LitMotion;
 using LitMotion.Extensions;
 using UnityEngine;
@@ -22,10 +20,7 @@ public class PlayerStageObject : StageObject
 
   private MotionHandle _rotateMotion;
 
-  public async UniTask TurnAsync(
-    GameStage.Direction direction,
-    CancellationToken ct
-  )
+  public AsyncAction TurnAsync(GameStage.Direction direction) => async ct =>
   {
     var lookRotation = Quaternion.LookRotation(VectorOf(direction));
     _rotateMotion.TryCancel();
@@ -35,7 +30,7 @@ public class PlayerStageObject : StageObject
         LMotion.Create(transform.localRotation, lookRotation, rotateAnimationSeconds)
           .WithEase(Ease.OutQuad)
           .BindToLocalRotation(transform);
-      await _rotateMotion.ToUniTask(
+      await _rotateMotion.ToValueTask(
         CancelBehavior.Cancel,
         cancelAwaitOnMotionCanceled: false,
         ct
@@ -45,12 +40,9 @@ public class PlayerStageObject : StageObject
     {
       transform.localRotation = lookRotation;
     }
-  }
+  };
 
-  public async UniTask BumpAsync(
-    GameStage.Direction direction,
-    CancellationToken ct
-  )
+  public AsyncAction BumpAsync(GameStage.Direction direction) => async ct =>
   {
     var origin = transform.localPosition;
     var bumpAt = origin + VectorOf(direction) * bumpDistance;
@@ -76,11 +68,8 @@ public class PlayerStageObject : StageObject
           }
         }))
         .Run();
-    await AnimateAsync(
-      () => (animation, origin),
-      ct
-    );
-  }
+    await AnimateAsync(() => (animation, origin)).Dispatch(ct);
+  };
 
   private static Vector3 VectorOf(GameStage.Direction direction) =>
     direction switch

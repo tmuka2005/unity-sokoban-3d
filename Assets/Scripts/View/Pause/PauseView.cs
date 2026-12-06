@@ -1,10 +1,7 @@
-using System;
-using System.Threading;
-using Cysharp.Threading.Tasks;
+using System.Threading.Tasks;
 using LitMotion;
 using TatsuyaMukai.ClosedSwitch;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public sealed class PauseView : MonoBehaviour
 {
@@ -26,11 +23,10 @@ public sealed class PauseView : MonoBehaviour
   [SerializeField]
   private float showSoundPitch = 1f;
 
-  public async UniTask<Result> ShowAndWaitForAction(
+  public AsyncFunc<Result> ShowAndWaitForAction(
     AudioSource audio,
-    PlayerInputActions.GameActions gameInput,
-    CancellationToken ct
-  )
+    PlayerInputActions.GameActions gameInput
+  ) => async ct =>
   {
     using var inputActions = new PlayerInputActions();
     var uiInput = inputActions.UI;
@@ -47,20 +43,18 @@ public sealed class PauseView : MonoBehaviour
       await LMotion.Create(overlay.alpha, 1f, fadeInSeconds)
         .WithEase(Ease.OutQuad)
         .Bind(x => overlay.alpha = x)
-        .ToUniTask(ct);
+        .ToValueTask(ct);
       overlay.interactable = true;
       overlay.blocksRaycasts = true;
-      await buttonGroup.FadeInAsync(ct);
+      await buttonGroup.FadeInAsync().Dispatch(ct);
 
-      var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-      var tcs = new UniTaskCompletionSource<Func<CancellationToken, UniTask<Result>>>();
-
-      WaitForResumeAction(uiInput, tcs, cts.Token).Forget();
-      WaitForReturnToTitleAction(tcs, ct).Forget();
-      var anim = await tcs.Task;
-      cts.Cancel();
+      var anim =
+        await Race(
+          WaitForResumeAction(uiInput),
+          WaitForReturnToTitleAction()
+        ).Dispatch(ct);
       overlay.interactable = false;
-      var ret = await anim(ct);
+      var ret = await anim.Dispatch(ct);
       resume = ret switch
       {
         Result.Resume => true,
@@ -80,69 +74,35 @@ public sealed class PauseView : MonoBehaviour
         gameInput.Enable();
       }
     }
-  }
+  };
 
-  private async UniTask WaitForResumeAction(
-    PlayerInputActions.UIActions inputAction,
-    UniTaskCompletionSource<Func<CancellationToken, UniTask<Result>>> tcs,
-    CancellationToken ct
-  )
+  private AsyncFunc<AsyncFunc<Result>> WaitForResumeAction(
+    PlayerInputActions.UIActions inputAction
+  ) => async ct =>
   {
-    var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-    var buttonTask = buttonGroup.WaitForResumeButtonClickAsync(ct);
-    var cancelInputTask = WaitForCancelInputAsync(inputAction, cts.Token);
+    await Race(
+      buttonGroup.WaitForResumeButtonClickAsync(),
+      Performed(inputAction.Cancel)
+    ).Dispatch(ct);
 
-    await UniTask.WhenAny(buttonTask, cancelInputTask);
-    cts.Cancel();
-
-    tcs.TrySetResult(
-      async (innerCt) =>
-      {
-        await buttonGroup.FadeOutAsync(innerCt);
-
-        await LMotion.Create(overlay.alpha, 0f, fadeOutSeconds)
-          .WithEase(Ease.OutQuad)
-          .Bind(x => overlay.alpha = x)
-          .ToUniTask(innerCt);
-
-        return new Result.Resume();
-      }
-    );
-  }
-
-  private async UniTask WaitForCancelInputAsync(
-    PlayerInputActions.UIActions inputAction,
-    CancellationToken ct
-  )
-  {
-    var resumeButtonTask = buttonGroup.WaitForResumeButtonClickAsync(ct);
-    var tcs = new UniTaskCompletionSource();
-    await using var _ = ct.Register(() => tcs.TrySetCanceled(ct));
-    try
+    return async innerCt =>
     {
-      inputAction.Cancel.performed += OnPerform;
-      await UniTask.WhenAny(tcs.Task, resumeButtonTask);
-    }
-    finally
-    {
-      inputAction.Cancel.performed -= OnPerform;
-    }
+      await buttonGroup.FadeOutAsync().Dispatch(innerCt);
 
-    return;
+      await LMotion.Create(overlay.alpha, 0f, fadeOutSeconds)
+        .WithEase(Ease.OutQuad)
+        .Bind(x => overlay.alpha = x)
+        .ToValueTask(innerCt);
 
-    void OnPerform(InputAction.CallbackContext ctx) => tcs.TrySetResult();
-  }
+      return new Result.Resume();
+    };
+  };
 
-  private async UniTask WaitForReturnToTitleAction(
-    UniTaskCompletionSource<Func<CancellationToken, UniTask<Result>>> tcs,
-    CancellationToken ct
-  )
+  private AsyncFunc<AsyncFunc<Result>> WaitForReturnToTitleAction() => async ct =>
   {
-    await buttonGroup.WaitForReturnButtonClickAsync(ct);
-    tcs.TrySetResult(_ =>
-      UniTask.FromResult<Result>(new Result.ReturnToTitle())
-    );
-  }
+    await buttonGroup.WaitForReturnButtonClickAsync().Dispatch(ct);
+    return _ => Task.FromResult<Result>(new Result.ReturnToTitle());
+  };
 
   [Closed]
   public abstract record Result

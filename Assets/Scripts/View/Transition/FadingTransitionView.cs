@@ -1,6 +1,3 @@
-using System;
-using System.Threading;
-using Cysharp.Threading.Tasks;
 using LitMotion;
 using UnityEngine;
 
@@ -21,16 +18,16 @@ public sealed class FadingTransitionView : TransitionView
   [SerializeField]
   private Ease fadeOutEase = Ease.InOutSine;
 
-  public override Func<CancellationToken, UniTask> CoverInstant()
+  public override AsyncAction CoverInstant()
   {
     overlay.gameObject.SetActive(true);
     overlay.blocksRaycasts = true;
     overlay.alpha = 1f;
 
-    return RevealAsync;
+    return RevealAsync();
   }
 
-  public override async UniTask<Func<CancellationToken, UniTask>> CoverAsync(CancellationToken ct)
+  public override AsyncFunc<AsyncAction> CoverAsync() => async ct =>
   {
     try
     {
@@ -41,17 +38,17 @@ public sealed class FadingTransitionView : TransitionView
       await LMotion.Create(0f, 1f, fadeOutSeconds)
         .WithEase(fadeOutEase)
         .Bind(x => overlay.alpha = x)
-        .ToUniTask(ct);
+        .ToValueTask(ct);
 
-      return RevealAsync;
+      return RevealAsync();
     }
     finally
     {
       overlay.alpha = 1f;
     }
-  }
+  };
 
-  private async UniTask RevealAsync(CancellationToken ct)
+  private AsyncAction RevealAsync() => async ct =>
   {
     if (gameObject == null)
     {
@@ -63,7 +60,7 @@ public sealed class FadingTransitionView : TransitionView
     await LMotion.Create(1f, 0f, fadeInSeconds)
       .WithEase(fadeInEase)
       .Bind(x => overlay.alpha = x)
-      .ToUniTask(ct);
+      .ToValueTask(ct);
     Destroy(gameObject);
-  }
+  };
 }

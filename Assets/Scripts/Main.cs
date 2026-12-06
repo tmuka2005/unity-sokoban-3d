@@ -1,15 +1,9 @@
 using System;
-using System.Threading;
-using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 internal static class Main
 {
-  private static async UniTask MainAsync(
-    Transform root,
-    AssetRegistry assets,
-    CancellationToken ct
-  )
+  private static AsyncAction MainAsync(Transform root, AssetRegistry assets) => async ct =>
   {
     var preferences = Preferences.Of(assets.DefaultPreferences);
     root.CreateChild(
@@ -24,34 +18,31 @@ internal static class Main
         await assets.TitleView.PlayAsync(
           parent: root,
           fadeIn: titleEnterFadeIn,
-          pref: preferences,
-          ct: ct
-        );
+          pref: preferences
+        ).Dispatch(ct);
       titleEnterFadeIn =
         await assets.GameView.PlayAsync(
           parent: root,
           fadeIn: gameFadeIn,
           preset: stage,
-          pref: preferences,
-          ct: ct
-        );
+          pref: preferences
+        ).Dispatch(ct);
     }
-    // ReSharper disable once FunctionNeverReturns
-  }
+  };
 
   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
   private static async void Boot()
   {
     try
     {
-      var assetRegistry =
-        (AssetRegistry)await Resources.LoadAsync("AssetRegistry");
+      var request = Resources.LoadAsync<AssetRegistry>("AssetRegistry");
+      await Awaitable.FromAsyncOperation(request);
       var rootObject = new GameObject("Root");
-      await MainAsync(
-        rootObject.transform,
-        assetRegistry,
-        ct: Application.exitCancellationToken
-      ).SuppressCancellationThrow();
+      await MainAsync(rootObject.transform, (AssetRegistry)request.asset)
+        .Dispatch(Application.exitCancellationToken);
+    }
+    catch (OperationCanceledException)
+    {
     }
     catch (Exception e)
     {

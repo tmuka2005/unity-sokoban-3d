@@ -1,9 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
-using System.Threading;
-using Cysharp.Threading.Tasks;
+using System.Linq;
 using LitMotion;
+using TatsuyaMukai.ClosedSwitch;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -57,88 +56,47 @@ public sealed class TitleView : MonoBehaviour
   [SerializeField]
   private TransitionView startTransitionPrefab;
 
-  public async UniTask<
-    (GameStagePreset result, Func<CancellationToken, UniTask> fadeIn)
-  > PlayAsync(
+  public AsyncFunc<(GameStagePreset result, AsyncAction fadeIn)> PlayAsync(
     Transform parent,
     Preferences pref,
-    Func<CancellationToken, UniTask> fadeIn,
-    CancellationToken ct
-  )
+    AsyncAction fadeIn
+  ) => async ct =>
   {
     using (parent.CreateChild(this, out var instantiated, copyIfExisting: false))
     {
-      await fadeIn(ct);
+      await fadeIn.Dispatch(ct);
       instantiated.music.Play();
       await LMotion.Create(instantiated.overlay.alpha, 1f, overlayShowSeconds)
         .WithEase(overlayEase)
         .Bind(x => instantiated.overlay.alpha = x)
-        .ToUniTask(ct);
+        .ToValueTask(ct);
       instantiated.overlay.blocksRaycasts = true;
       instantiated.overlay.interactable = true;
-      return await instantiated.WaitForActionAsync(parent, ct);
+      return await instantiated.WaitForActionAsync(parent).Dispatch(ct);
     }
-  }
+  };
 
-  private async UniTask<
-    (GameStagePreset, Func<CancellationToken, UniTask>)
- > WaitForActionAsync(
-    Transform parent,
-    CancellationToken ct
-  )
+  private AsyncFunc<(GameStagePreset, AsyncAction)> WaitForActionAsync(
+    Transform transitionParent
+  ) => async ct =>
   {
-    var tcs =
-      new UniTaskCompletionSource<
-        (
-          GameStagePreset,
-          Func<
-            CancellationToken,
-            UniTask<Func<CancellationToken, UniTask>>
-          >
-        )
-      >();
-
     while (true)
     {
-      var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-      var (hasResult, (stage, fadeOut)) = await UniTask.WhenAny(
-        tcs.Task,
-        UniTask.Create(async () =>
-        {
-          var cts1 =
-            CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
-          var (_, task) =
-            await UniTask.WhenAny<Func<CancellationToken, UniTask>>(
-              WaitForStart(parent, tcs, cts1.Token),
-              WaitForShowCreditsAsync(cts1.Token)
-            );
-          cts1.Cancel();
-          await task(cts.Token);
-        })
-      );
-      cts.Cancel();
-      if (hasResult)
+      var menu = await Race(WaitForStart(), WaitForShowCreditsAsync()).Dispatch(ct);
+      switch (await menu.Dispatch(ct))
       {
-        return (stage, await fadeOut(ct));
+        case Selection.Selected(var stage):
+          transitionParent.CreateChild(startTransitionPrefab, out var transition);
+          return (stage, await transition.CoverAsync().Dispatch(ct));
+        case Selection.Back:
+          continue;
       }
     }
-  }
+  };
 
-  private async UniTask<Func<CancellationToken, UniTask>> WaitForStart(
-    Transform transitionParent,
-    UniTaskCompletionSource<
-      (
-        GameStagePreset,
-        Func<
-          CancellationToken,
-          UniTask<Func<CancellationToken, UniTask>>
-        >
-      )
-   > tcs,
-    CancellationToken ct
-  )
+  private AsyncFunc<AsyncFunc<Selection>> WaitForStart() => async ct =>
   {
-    await startButton.OnClickAsync(ct);
+    await Clicked(startButton).Dispatch(ct);
     submitSound.Play();
     return async ct1 =>
     {
@@ -150,28 +108,10 @@ public sealed class TitleView : MonoBehaviour
       stageSelectionGroup.interactable = true;
       stageSelectionGroup.alpha = 1f;
 
-      var (hasResult, (_, stage)) = await UniTask.WhenAny(
-        UniTask.WhenAny(
-          stages.Select(entry =>
-            entry.Button
-              .OnClickAsync(ct1)
-              .ContinueWith(() =>
-              {
-                submitSound.Play();
-                return entry.Stage;
-              })
-          ).ToImmutableArray()
-        ),
-        cancelStartButton
-          .OnClickAsync(ct1)
-          .ContinueWith(() => cancelSound.Play())
-      );
-      if (hasResult)
-      {
-        transitionParent.CreateChild(startTransitionPrefab, out var transition);
-        tcs.TrySetResult((stage, transition.CoverAsync));
-      }
-      else
+      var selection =
+        await Race(stages.Select(WaitForStageSelection).Append(WaitForCancelStart()))
+          .Dispatch(ct1);
+      if (selection is Selection.Back)
       {
         initialButtonGroup.blocksRaycasts = true;
         initialButtonGroup.interactable = true;
@@ -180,14 +120,27 @@ public sealed class TitleView : MonoBehaviour
       stageSelectionGroup.blocksRaycasts = false;
       stageSelectionGroup.interactable = false;
       stageSelectionGroup.alpha = 0f;
+      return selection;
     };
-  }
+  };
 
-  private async UniTask<Func<CancellationToken, UniTask>> WaitForShowCreditsAsync(
-    CancellationToken ct
-  )
+  private AsyncFunc<Selection> WaitForStageSelection(StageEntry entry) => async ct =>
   {
-    await creditsButton.OnClickAsync(ct);
+    await Clicked(entry.Button).Dispatch(ct);
+    submitSound.Play();
+    return new Selection.Selected(entry.Stage);
+  };
+
+  private AsyncFunc<Selection> WaitForCancelStart() => async ct =>
+  {
+    await Clicked(cancelStartButton).Dispatch(ct);
+    cancelSound.Play();
+    return new Selection.Back();
+  };
+
+  private AsyncFunc<AsyncFunc<Selection>> WaitForShowCreditsAsync() => async ct =>
+  {
+    await Clicked(creditsButton).Dispatch(ct);
     submitSound.Play();
     return async ct1 =>
     {
@@ -197,7 +150,7 @@ public sealed class TitleView : MonoBehaviour
       creditsGroup.blocksRaycasts = true;
       creditsGroup.interactable = true;
       creditsGroup.alpha = 1f;
-      await creditsBackButton.OnClickAsync(ct1);
+      await Clicked(creditsBackButton).Dispatch(ct1);
       cancelSound.Play();
       creditsGroup.blocksRaycasts = false;
       creditsGroup.interactable = false;
@@ -205,7 +158,18 @@ public sealed class TitleView : MonoBehaviour
       initialButtonGroup.blocksRaycasts = true;
       initialButtonGroup.interactable = true;
       initialButtonGroup.alpha = 1f;
+      return new Selection.Back();
     };
+  };
+
+  [Closed]
+  private abstract record Selection
+  {
+    private Selection() { }
+
+    public sealed record Selected(GameStagePreset Stage) : Selection;
+
+    public sealed record Back : Selection;
   }
 
   [Serializable]

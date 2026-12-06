@@ -1,5 +1,3 @@
-using System.Threading;
-using Cysharp.Threading.Tasks;
 using LitMotion;
 using LitMotion.Extensions;
 using UnityEngine;
@@ -27,7 +25,7 @@ public sealed class PauseViewButtonGroup : MonoBehaviour
 
   private Vector3? _originalPosition;
 
-  public async UniTask FadeInAsync(CancellationToken ct)
+  public AsyncAction FadeInAsync() => async ct =>
   {
     try
     {
@@ -36,57 +34,54 @@ public sealed class PauseViewButtonGroup : MonoBehaviour
 
       _originalPosition ??= transform.localPosition;
       transform.localPosition -= positionOffset;
-      var moveTask =
-        LMotion.Create(
-          transform.localPosition,
-          (Vector3)_originalPosition,
-          fadeInSeconds
-        ).WithEase(Ease.OutQuad)
-        .BindToLocalPosition(transform)
-        .ToUniTask(ct);
-      var fadeInTask =
-        LMotion.Create(group.alpha, 1f, fadeInSeconds)
-          .WithEase(Ease.InOutQuad)
-          .Bind(x => group.alpha = x)
-          .ToUniTask(ct);
-      await UniTask.WhenAll(moveTask, fadeInTask);
+      await LSequence.Create()
+        .Join(
+          LMotion.Create(
+            transform.localPosition,
+            (Vector3)_originalPosition,
+            fadeInSeconds
+          ).WithEase(Ease.OutQuad)
+          .BindToLocalPosition(transform)
+        )
+        .Join(
+          LMotion.Create(group.alpha, 1f, fadeInSeconds)
+            .WithEase(Ease.InOutQuad)
+            .Bind(x => group.alpha = x)
+        )
+        .Run()
+        .ToValueTask(ct);
     }
     finally
     {
       group.interactable = true;
       group.blocksRaycasts = true;
     }
-  }
+  };
 
-  public async UniTask FadeOutAsync(CancellationToken ct)
+  public AsyncAction FadeOutAsync() => async ct =>
   {
     group.interactable = false;
     group.blocksRaycasts = false;
     _originalPosition ??= transform.localPosition;
-    var moveTask =
-      LMotion.Create(
-        transform.localPosition,
-        (Vector3)_originalPosition - positionOffset,
-        fadeOutSeconds
-      ).WithEase(Ease.OutQuad)
-      .BindToLocalPosition(transform)
-      .ToUniTask(ct);
-    var fadeOutTask =
-      LMotion.Create(group.alpha, 0f, fadeOutSeconds)
-        .WithEase(Ease.InOutQuad)
-        .Bind(x => group.alpha = x)
-        .ToUniTask(ct);
-    await UniTask.WhenAll(moveTask, fadeOutTask);
-  }
+    await LSequence.Create()
+      .Join(
+        LMotion.Create(
+          transform.localPosition,
+          (Vector3)_originalPosition - positionOffset,
+          fadeOutSeconds
+        ).WithEase(Ease.OutQuad)
+        .BindToLocalPosition(transform)
+      )
+      .Join(
+        LMotion.Create(group.alpha, 0f, fadeOutSeconds)
+          .WithEase(Ease.InOutQuad)
+          .Bind(x => group.alpha = x)
+      )
+      .Run()
+      .ToValueTask(ct);
+  };
 
-  public async UniTask WaitForResumeButtonClickAsync(
-    CancellationToken ct
-  )
-  {
-    await resumeButton.OnClickAsync(ct);
-  }
+  public AsyncAction WaitForResumeButtonClickAsync() => Clicked(resumeButton);
 
-  public async UniTask WaitForReturnButtonClickAsync(
-    CancellationToken ct
-  ) => await returnToTitleButton.OnClickAsync(ct);
+  public AsyncAction WaitForReturnButtonClickAsync() => Clicked(returnToTitleButton);
 }
