@@ -112,3 +112,7 @@ InitTestScene*.unity*
 *.otf.meta
 *.ttf
 *.ttf.meta
+
+# NuGetForUnity
+/[Aa]ssets/Packages/
+/[Aa]ssets/Packages.meta

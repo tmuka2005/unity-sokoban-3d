@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using DG.Tweening;
+using TatsuyaMukai.ClosedSwitch;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -64,8 +65,8 @@ public sealed class PauseView : MonoBehaviour
       var ret = await anim(ct);
       resume = ret switch
       {
+        Result.Resume => true,
         Result.ReturnToTitle => false,
-        _ => true,
       };
 
       return ret;
@@ -147,6 +148,7 @@ public sealed class PauseView : MonoBehaviour
     );
   }
 
+  [Closed]
   public abstract record Result
   {
     private Result() { }

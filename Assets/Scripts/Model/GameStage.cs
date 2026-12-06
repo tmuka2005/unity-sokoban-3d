@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using TatsuyaMukai.ClosedSwitch;
 
 public sealed class GameStage
 {
@@ -195,6 +196,7 @@ public sealed class GameStage
 
   public sealed record Position(int X, int Y, int Z);
 
+  [Closed]
   public enum Direction
   {
     PlusZ,
@@ -337,7 +339,6 @@ public sealed class GameStage
       Direction.PlusX => pos with { X = pos.X + 1 },
       Direction.MinusZ => pos with { Z = pos.Z - 1 },
       Direction.MinusX => pos with { X = pos.X - 1 },
-      _ => throw new Exception($"Unknown {nameof(Direction)} type >.<"),
     };
 
   private sealed class Entity : IComparable<Entity>, IComparable<Position>

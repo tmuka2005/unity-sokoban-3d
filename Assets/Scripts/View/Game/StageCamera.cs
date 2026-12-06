@@ -86,7 +86,6 @@ public sealed class StageCamera : MonoBehaviour
       GameStage.Direction.PlusX => GameStage.Direction.MinusZ,
       GameStage.Direction.MinusZ => GameStage.Direction.MinusX,
       GameStage.Direction.MinusX => GameStage.Direction.PlusZ,
-      _ => throw new System.Exception($"Unknown {nameof(GameStage.Direction)} type >.<"),
     };
   }
 

@@ -1,4 +1,3 @@
-using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using DG.Tweening;
@@ -83,6 +82,5 @@ public class PlayerStageObject : StageObject
       GameStage.Direction.PlusX => Vector3.right,
       GameStage.Direction.MinusZ => Vector3.back,
       GameStage.Direction.MinusX => Vector3.left,
-      _ => throw new Exception($"Unknown {nameof(GameStage.Direction)} type >.<"),
     };
 }
