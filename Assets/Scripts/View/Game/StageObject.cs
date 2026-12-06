@@ -127,6 +127,7 @@ public class StageObject : MonoBehaviour
     float duration
   ) =>
     LMotion.Create(new Vector2(from.x, from.z), new Vector2(to.x, to.z), duration)
+      .WithImmediateBind(false)
       .BindToLocalPositionXZ(transform);
 
   protected static MotionHandle Callback(Action action) =>
@@ -146,6 +147,7 @@ public class StageObject : MonoBehaviour
           new Vector2(targetX, targetZ),
           walkSeconds * DurationMultiplierOf(rewind)
         ).WithEase(rewind ? walkEaseRewind : walkEase)
+        .WithImmediateBind(false)
         .BindToLocalPositionXZ(transform);
     return (motion, new Vector3(targetX, from.y, targetZ));
   }
@@ -159,6 +161,7 @@ public class StageObject : MonoBehaviour
     return
       LMotion.Create(fromY, toY, FreeFallSeconds(fromY, toY) * durationMultiplier)
         .WithEase(fromY < toY ? Ease.OutQuad : Ease.InQuad)
+        .WithImmediateBind(false)
         .BindToLocalPositionY(transform);
   }
 
