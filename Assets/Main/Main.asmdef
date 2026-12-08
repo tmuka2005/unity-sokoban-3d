@@ -1,0 +1,20 @@
+{
+    "name": "Main",
+    "rootNamespace": "",
+    "references": [
+        "Utilities",
+        "Preferences",
+        "Transition",
+        "Game",
+        "Title"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
