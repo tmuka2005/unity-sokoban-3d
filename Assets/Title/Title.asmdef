@@ -3,7 +3,6 @@
     "rootNamespace": "",
     "references": [
         "Utilities",
-        "Preferences",
         "Transition",
         "Game",
         "LitMotion",

@@ -148,8 +148,8 @@ public sealed class GameView : MonoBehaviour
       {
         var delta = (current - last) / Screen.height;
         camera.Orbit(
-          deltaYaw: delta.x * pref.Current.CameraYawDegreesPerScreenHeight,
-          deltaPitch: delta.y * pref.Current.CameraPitchDegreesPerScreenHeight
+          deltaYaw: delta.x * pref.CameraYawDegreesPerScreenHeight,
+          deltaPitch: delta.y * pref.CameraPitchDegreesPerScreenHeight
         );
       }
       previous = current;

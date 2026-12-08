@@ -9,7 +9,8 @@ public sealed class DefaultPreferences : ScriptableObject
   [SerializeField]
   private float cameraPitchDegreesPerScreenHeight = -93f;
 
-  public float CameraYawDegreesPerScreenHeight => cameraYawDegreesPerScreenHeight;
-
-  public float CameraPitchDegreesPerScreenHeight => cameraPitchDegreesPerScreenHeight;
+  public Preferences Value => new(
+    CameraYawDegreesPerScreenHeight: cameraYawDegreesPerScreenHeight,
+    CameraPitchDegreesPerScreenHeight: cameraPitchDegreesPerScreenHeight
+  );
 }

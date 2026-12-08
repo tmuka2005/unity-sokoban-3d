@@ -58,7 +58,6 @@ public sealed class TitleView : MonoBehaviour
 
   public AsyncFunc<(GameStagePreset result, AsyncAction fadeIn)> PlayAsync(
     Transform parent,
-    Preferences pref,
     AsyncAction fadeIn
   ) => async ct =>
   {
