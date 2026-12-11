@@ -149,6 +149,7 @@ GameObject:
   - component: {fileID: 9209703690014238349}
   - component: {fileID: 8049695359035739234}
   - component: {fileID: 5875552374092477594}
+  - component: {fileID: 4817263950172846391}
   m_Layer: 0
   m_Name: StageSelectButtonGroup
   m_TagString: Untagged
@@ -223,6 +224,25 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!114 &4817263950172846391
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 609474855054735638}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35ad69750db3440dabd615cc5904c2e5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Title::StageSelectionView
+  group: {fileID: 9209703690014238349}
+  stages:
+  - button: {fileID: 3563312332630753187}
+    stage: {fileID: 11400000, guid: f3b105f8f35d54834aa443dde3b5818a, type: 2}
+  - button: {fileID: 8941319273885077320}
+    stage: {fileID: 11400000, guid: 7c812155624f24d9290e2705b5c5bc13, type: 2}
+  backButton: {fileID: 5309858417815885756}
 --- !u!1 &755114140214608963
 GameObject:
   m_ObjectHideFlags: 0
@@ -374,6 +394,7 @@ GameObject:
   - component: {fileID: 3168277845737796556}
   - component: {fileID: 6995097960812113456}
   - component: {fileID: 3999048143089865385}
+  - component: {fileID: 2749016385527194063}
   m_Layer: 0
   m_Name: CreditGroup
   m_TagString: Untagged
@@ -449,6 +470,20 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!114 &2749016385527194063
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1317999033980756465}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 287b59535cddd4b75b1edf9e9a7d8d5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Title::CreditsView
+  group: {fileID: 3168277845737796556}
+  backButton: {fileID: 3462229265926958050}
 --- !u!1 &1515339726834986220
 GameObject:
   m_ObjectHideFlags: 0
@@ -3562,19 +3597,12 @@ MonoBehaviour:
   music: {fileID: 5154148094518942883}
   submitSound: {fileID: 4478971836594646995}
   cancelSound: {fileID: 6652463562695037618}
-  initialButtonGroup: {fileID: 8754379402259917574}
+  menuGroup: {fileID: 8754379402259917574}
   startButton: {fileID: 4976315141626396469}
   settingsButton: {fileID: 6771918332622364728}
   creditsButton: {fileID: 6965656524096510147}
-  stageSelectionGroup: {fileID: 9209703690014238349}
-  stages:
-  - button: {fileID: 3563312332630753187}
-    stage: {fileID: 11400000, guid: f3b105f8f35d54834aa443dde3b5818a, type: 2}
-  - button: {fileID: 8941319273885077320}
-    stage: {fileID: 11400000, guid: 7c812155624f24d9290e2705b5c5bc13, type: 2}
-  cancelStartButton: {fileID: 5309858417815885756}
-  creditsGroup: {fileID: 3168277845737796556}
-  creditsBackButton: {fileID: 3462229265926958050}
+  stageSelection: {fileID: 4817263950172846391}
+  credits: {fileID: 2749016385527194063}
   startTransition:
     asset: {fileID: 7669133455326105953, guid: 2e42ecb8bf07e41219c691c829b5102c, type: 3}
 --- !u!1 &9100245265831182317

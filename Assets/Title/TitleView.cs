@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using LitMotion;
 using TatsuyaMukai.ClosedSwitch;
 using UnityEngine;
@@ -27,7 +24,7 @@ public sealed class TitleView : MonoBehaviour
   private AudioSource cancelSound;
 
   [SerializeField]
-  private CanvasGroup initialButtonGroup;
+  private CanvasGroup menuGroup;
 
   [SerializeField]
   private Button startButton;
@@ -39,19 +36,10 @@ public sealed class TitleView : MonoBehaviour
   private Button creditsButton;
 
   [SerializeField]
-  private CanvasGroup stageSelectionGroup;
+  private StageSelectionView stageSelection;
 
   [SerializeField]
-  private List<StageEntry> stages;
-
-  [SerializeField]
-  private Button cancelStartButton;
-
-  [SerializeField]
-  private CanvasGroup creditsGroup;
-
-  [SerializeField]
-  private Button creditsBackButton;
+  private CreditsView credits;
 
   [SerializeField]
   private Prefab<TransitionView> startTransition;
@@ -78,107 +66,47 @@ public sealed class TitleView : MonoBehaviour
   {
     while (true)
     {
-      var menu = await Race(WaitForStart(), WaitForShowCreditsAsync()).Dispatch(ct);
-      switch (await menu.Dispatch(ct))
+      var result =
+        await Race(
+          Clicked(startButton).OnWin<MenuResult>(async ct1 =>
+          {
+            submitSound.Play();
+            menuGroup.SetVisible(false);
+            return await stageSelection.ShowAsync().Dispatch(ct1) switch
+            {
+              StageSelectionView.Result.Selected(var stage) => new MenuResult.StartGame(stage),
+              StageSelectionView.Result.Back => new MenuResult.ReturnToMenu(),
+            };
+          }),
+          Clicked(creditsButton).OnWin<MenuResult>(async ct1 =>
+          {
+            submitSound.Play();
+            menuGroup.SetVisible(false);
+            await credits.ShowAsync().Dispatch(ct1);
+            return new MenuResult.ReturnToMenu();
+          })
+        ).Dispatch(ct);
+      switch (result)
       {
-        case Selection.Selected(var stage):
+        case MenuResult.StartGame(var stage):
+          submitSound.Play();
           transitionParent.CreateChild(startTransition, out var transition);
           return (stage, await transition.CoverAsync().Dispatch(ct));
-        case Selection.Back:
+        case MenuResult.ReturnToMenu:
+          cancelSound.Play();
+          menuGroup.SetVisible(true);
           continue;
       }
     }
   };
 
-  private AsyncFunc<AsyncFunc<Selection>> WaitForStart() => async ct =>
-  {
-    await Clicked(startButton).Dispatch(ct);
-    submitSound.Play();
-    return async ct1 =>
-    {
-      initialButtonGroup.blocksRaycasts = false;
-      initialButtonGroup.interactable = false;
-      initialButtonGroup.alpha = 0f;
-
-      stageSelectionGroup.blocksRaycasts = true;
-      stageSelectionGroup.interactable = true;
-      stageSelectionGroup.alpha = 1f;
-
-      var selection =
-        await Race(stages.Select(WaitForStageSelection).Append(WaitForCancelStart()))
-          .Dispatch(ct1);
-      if (selection is Selection.Back)
-      {
-        initialButtonGroup.blocksRaycasts = true;
-        initialButtonGroup.interactable = true;
-        initialButtonGroup.alpha = 1f;
-      }
-      stageSelectionGroup.blocksRaycasts = false;
-      stageSelectionGroup.interactable = false;
-      stageSelectionGroup.alpha = 0f;
-      return selection;
-    };
-  };
-
-  private AsyncFunc<Selection> WaitForStageSelection(StageEntry entry) => async ct =>
-  {
-    await Clicked(entry.Button).Dispatch(ct);
-    submitSound.Play();
-    return new Selection.Selected(entry.Stage);
-  };
-
-  private AsyncFunc<Selection> WaitForCancelStart() => async ct =>
-  {
-    await Clicked(cancelStartButton).Dispatch(ct);
-    cancelSound.Play();
-    return new Selection.Back();
-  };
-
-  private AsyncFunc<AsyncFunc<Selection>> WaitForShowCreditsAsync() => async ct =>
-  {
-    await Clicked(creditsButton).Dispatch(ct);
-    submitSound.Play();
-    return async ct1 =>
-    {
-      initialButtonGroup.blocksRaycasts = false;
-      initialButtonGroup.interactable = false;
-      initialButtonGroup.alpha = 0f;
-      creditsGroup.blocksRaycasts = true;
-      creditsGroup.interactable = true;
-      creditsGroup.alpha = 1f;
-      await Clicked(creditsBackButton).Dispatch(ct1);
-      cancelSound.Play();
-      creditsGroup.blocksRaycasts = false;
-      creditsGroup.interactable = false;
-      creditsGroup.alpha = 0f;
-      initialButtonGroup.blocksRaycasts = true;
-      initialButtonGroup.interactable = true;
-      initialButtonGroup.alpha = 1f;
-      return new Selection.Back();
-    };
-  };
-
   [Closed]
-  private abstract record Selection
+  private abstract record MenuResult
   {
-    private Selection() { }
+    private MenuResult() { }
 
-    public sealed record Selected(GameStagePreset Stage) : Selection;
+    public sealed record StartGame(GameStagePreset Stage) : MenuResult;
 
-    public sealed record Back : Selection;
-  }
-
-  [Serializable]
-  public struct StageEntry
-  {
-    [SerializeField]
-    private Button button;
-
-    [SerializeField]
-    private GameStagePreset stage;
-
-    public readonly Button Button => button;
-
-    public readonly GameStagePreset Stage => stage;
+    public sealed record ReturnToMenu : MenuResult;
   }
 }
