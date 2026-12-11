@@ -4,24 +4,24 @@ using UnityEngine;
 public sealed class AssetRegistry : ScriptableObject
 {
   [SerializeField]
-  private TransitionView applicationEnterTransition;
+  private Prefab<TransitionView> applicationEnterTransition;
 
   [SerializeField]
-  private TitleView titleView;
+  private Prefab<TitleView> titleView;
 
   [SerializeField]
-  private GameView gameView;
+  private Prefab<GameView> gameView;
 
   [SerializeField]
   private DefaultPreferences defaultPreferences;
 
   // ===
 
-  public TransitionView ApplicationEnterTransition => applicationEnterTransition;
+  public Prefab<TransitionView> ApplicationEnterTransition => applicationEnterTransition;
 
-  public TitleView TitleView => titleView;
+  public Prefab<TitleView> TitleView => titleView;
 
-  public GameView GameView => gameView;
+  public Prefab<GameView> GameView => gameView;
 
   public DefaultPreferences DefaultPreferences => defaultPreferences;
 }

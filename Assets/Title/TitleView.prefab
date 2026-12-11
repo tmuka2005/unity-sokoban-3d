@@ -3575,7 +3575,8 @@ MonoBehaviour:
   cancelStartButton: {fileID: 5309858417815885756}
   creditsGroup: {fileID: 3168277845737796556}
   creditsBackButton: {fileID: 3462229265926958050}
-  startTransitionPrefab: {fileID: 7669133455326105953, guid: 2e42ecb8bf07e41219c691c829b5102c, type: 3}
+  startTransition:
+    asset: {fileID: 7669133455326105953, guid: 2e42ecb8bf07e41219c691c829b5102c, type: 3}
 --- !u!1 &9100245265831182317
 GameObject:
   m_ObjectHideFlags: 0

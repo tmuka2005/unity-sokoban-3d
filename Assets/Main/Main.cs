@@ -14,18 +14,26 @@ internal static class Main
     while (true)
     {
       ct.ThrowIfCancellationRequested();
-      var (stage, gameFadeIn) =
-        await assets.TitleView.PlayAsync(
-          parent: root,
-          fadeIn: titleEnterFadeIn
-        ).Dispatch(ct);
-      titleEnterFadeIn =
-        await assets.GameView.PlayAsync(
-          parent: root,
-          fadeIn: gameFadeIn,
-          preset: stage,
-          pref: preferences
-        ).Dispatch(ct);
+      GameStagePreset stage;
+      AsyncAction gameFadeIn;
+      using (root.CreateChild(assets.TitleView, out var title))
+      {
+        (stage, gameFadeIn) =
+          await title.PlayAsync(
+            transitionParent: root,
+            fadeIn: titleEnterFadeIn
+          ).Dispatch(ct);
+      }
+      using (root.CreateChild(assets.GameView, out var game))
+      {
+        titleEnterFadeIn =
+          await game.PlayAsync(
+            transitionParent: root,
+            fadeIn: gameFadeIn,
+            preset: stage,
+            pref: preferences
+          ).Dispatch(ct);
+      }
     }
   };
 

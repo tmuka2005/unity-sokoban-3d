@@ -88,20 +88,10 @@ public static class GameObjects
   public static ScopedGameObject CreateChild(
     this Transform parent,
     GameObject gameObject,
-    bool copyIfExisting = true,
     bool? setActive = null
   )
   {
-    GameObject ret;
-    if (copyIfExisting || gameObject.IsPrefab())
-    {
-      ret = UnityEngine.Object.Instantiate(gameObject, parent, worldPositionStays: false);
-    }
-    else
-    {
-      ret = gameObject;
-      gameObject.transform.SetParent(parent, worldPositionStays: false);
-    }
+    var ret = UnityEngine.Object.Instantiate(gameObject, parent, worldPositionStays: false);
     if (setActive is { } active)
     {
       ret.SetActive(active);
@@ -112,16 +102,14 @@ public static class GameObjects
   public static ScopedGameObject CreateChild(
     this GameObject parent,
     GameObject prefab,
-    bool copyIfExisting = true,
     bool? setActive = null
-  ) => parent.transform.CreateChild(prefab, copyIfExisting, setActive);
+  ) => parent.transform.CreateChild(prefab, setActive);
 
   public static ScopedGameObject CreateChild(
     this ScopedGameObject parent,
     GameObject prefab,
-    bool copyIfExisting = true,
     bool? setActive = null
-  ) => parent.GameObject.CreateChild(prefab, copyIfExisting, setActive);
+  ) => parent.GameObject.CreateChild(prefab, setActive);
 
   // ===
 
@@ -129,28 +117,33 @@ public static class GameObjects
     this Transform parent,
     C gameObject,
     out C component,
-    bool copyIfExisting = true,
     bool? setActive = null
   ) where C : Component =>
     parent
-      .CreateChild(gameObject.gameObject, copyIfExisting, setActive)
+      .CreateChild(gameObject.gameObject, setActive)
       .With(out component);
 
   public static ScopedGameObject CreateChild<C>(
     this GameObject parent,
     C gameObject,
     out C component,
-    bool copyIfExisting = true,
     bool? setActive = null
   ) where C : Component =>
-    parent.transform.CreateChild(gameObject, out component, copyIfExisting, setActive);
+    parent.transform.CreateChild(gameObject, out component, setActive);
 
   public static ScopedGameObject CreateChild<C>(
     this ScopedGameObject parent,
     C gameObject,
     out C component,
-    bool copyIfExisting = true,
     bool? setActive = null
   ) where C : Component =>
-    parent.GameObject.CreateChild(gameObject, out component, copyIfExisting, setActive);
+    parent.GameObject.CreateChild(gameObject, out component, setActive);
+
+  // ===
+
+  public static ScopedGameObject CreateChild<C>(
+    this Transform parent,
+    Prefab<C> prefab,
+    out C component
+  ) where C : Component => parent.CreateChild(prefab.Asset, out component);
 }

@@ -12,7 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 114ab598c728344d992e2559acae286a, type: 3}
   m_Name: AssetRegistry
   m_EditorClassIdentifier: Assembly-CSharp::AssetRegistry
-  applicationEnterTransition: {fileID: 7669133455326105953, guid: 0c4d1a0e2e8cc45989fb3de06ae1bf36, type: 3}
-  titleView: {fileID: 1542432845705521159, guid: ca5c4d99cb4094620a657ee0d8c2f434, type: 3}
-  gameView: {fileID: 2428248757518579982, guid: 165814a5c29234daba629f84ead85649, type: 3}
+  applicationEnterTransition:
+    asset: {fileID: 7669133455326105953, guid: 0c4d1a0e2e8cc45989fb3de06ae1bf36, type: 3}
+  titleView:
+    asset: {fileID: 1542432845705521159, guid: ca5c4d99cb4094620a657ee0d8c2f434, type: 3}
+  gameView:
+    asset: {fileID: 2428248757518579982, guid: 165814a5c29234daba629f84ead85649, type: 3}
   defaultPreferences: {fileID: 11400000, guid: ecce9b675d0c943b0b3341f4a04b8216, type: 2}

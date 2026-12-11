@@ -54,25 +54,22 @@ public sealed class TitleView : MonoBehaviour
   private Button creditsBackButton;
 
   [SerializeField]
-  private TransitionView startTransitionPrefab;
+  private Prefab<TransitionView> startTransition;
 
   public AsyncFunc<(GameStagePreset result, AsyncAction fadeIn)> PlayAsync(
-    Transform parent,
+    Transform transitionParent,
     AsyncAction fadeIn
   ) => async ct =>
   {
-    using (parent.CreateChild(this, out var instantiated, copyIfExisting: false))
-    {
-      await fadeIn.Dispatch(ct);
-      instantiated.music.Play();
-      await LMotion.Create(instantiated.overlay.alpha, 1f, overlayShowSeconds)
-        .WithEase(overlayEase)
-        .Bind(x => instantiated.overlay.alpha = x)
-        .ToValueTask(ct);
-      instantiated.overlay.blocksRaycasts = true;
-      instantiated.overlay.interactable = true;
-      return await instantiated.WaitForActionAsync(parent).Dispatch(ct);
-    }
+    await fadeIn.Dispatch(ct);
+    music.Play();
+    await LMotion.Create(overlay.alpha, 1f, overlayShowSeconds)
+      .WithEase(overlayEase)
+      .Bind(x => overlay.alpha = x)
+      .ToValueTask(ct);
+    overlay.blocksRaycasts = true;
+    overlay.interactable = true;
+    return await WaitForActionAsync(transitionParent).Dispatch(ct);
   };
 
   private AsyncFunc<(GameStagePreset, AsyncAction)> WaitForActionAsync(
@@ -85,7 +82,7 @@ public sealed class TitleView : MonoBehaviour
       switch (await menu.Dispatch(ct))
       {
         case Selection.Selected(var stage):
-          transitionParent.CreateChild(startTransitionPrefab, out var transition);
+          transitionParent.CreateChild(startTransition, out var transition);
           return (stage, await transition.CoverAsync().Dispatch(ct));
         case Selection.Back:
           continue;

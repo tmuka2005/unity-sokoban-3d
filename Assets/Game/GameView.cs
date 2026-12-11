@@ -19,7 +19,7 @@ public sealed class GameView : MonoBehaviour
   private AudioSource gameClearSound;
 
   [SerializeField]
-  private TransitionView returnTransitionPrefab;
+  private Prefab<TransitionView> returnTransition;
 
   [SerializeField]
   private Button undoButton;
@@ -34,16 +34,15 @@ public sealed class GameView : MonoBehaviour
   private AudioSource seSource;
 
   public AsyncFunc<AsyncAction> PlayAsync(
-    Transform parent,
+    Transform transitionParent,
     AsyncAction fadeIn,
     GameStagePreset preset,
     Preferences pref
   ) => async ct =>
   {
-    using (parent.CreateChild(this, out var instantiated, copyIfExisting: false))
-    using (instantiated.gameObject.CreateChild(preset.StageCameraPrefab, out var stageCamera))
+    using (gameObject.CreateChild(preset.StageCameraPrefab, out var stageCamera))
     {
-      var (idToObj, stage) = CreateStage(instantiated.transform, preset);
+      var (idToObj, stage) = CreateStage(transform, preset);
       var players = idToObj.Values.OfType<PlayerStageObject>().ToImmutableList();
       var bounds = new Bounds(center: preset.Center, size: preset.Size);
       stageCamera.Init(bounds);
@@ -53,8 +52,8 @@ public sealed class GameView : MonoBehaviour
       try
       {
         await Delay(seconds: 0.25f).Dispatch(ct);
-        instantiated.musicSource.clip = preset.Music;
-        instantiated.musicSource.Play();
+        musicSource.clip = preset.Music;
+        musicSource.Play();
         await Delay(seconds: 0.75f).Dispatch(ct);
         await fadeIn.Dispatch(ct);
         gameInput.Enable();
@@ -63,9 +62,9 @@ public sealed class GameView : MonoBehaviour
         {
           var exit =
             await Race(
-              instantiated.WaitForReturnToTitleActionAsync(parent, gameInput),
-              instantiated.WaitForStageCompletionAsync(
-                parent,
+              WaitForReturnToTitleActionAsync(transitionParent, gameInput),
+              WaitForStageCompletionAsync(
+                transitionParent,
                 gameInput.MovePlayerForward,
                 gameInput.MovePlayerRight,
                 gameInput.MovePlayerBackward,
@@ -208,7 +207,7 @@ public sealed class GameView : MonoBehaviour
           .Bind(x => gameClearOverlay.alpha = x)
           .ToValueTask(ct);
         await Delay(seconds: 1f).Dispatch(ct);
-        transitionParent.CreateChild(returnTransitionPrefab, out var transition);
+        transitionParent.CreateChild(returnTransition, out var transition);
         return transition.CoverAsync();
       }
     }
@@ -364,7 +363,7 @@ public sealed class GameView : MonoBehaviour
           musicSource.UnPause();
           continue;
         case PauseView.Result.ReturnToTitle:
-          parent.CreateChild(returnTransitionPrefab, out var transition);
+          parent.CreateChild(returnTransition, out var transition);
           return transition.CoverAsync();
         default:
           throw new Exception($"Unknown {typeof(PauseView.Result)} type >.<");
