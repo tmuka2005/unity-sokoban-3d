@@ -60,22 +60,21 @@ public sealed class GameView : MonoBehaviour
 
         using (OrbitCameraForInput(gameInput.MoveCamera, stageCamera, pref))
         {
-          var exit =
-            await Race(
-              WaitForReturnToTitleActionAsync(transitionParent, gameInput),
-              WaitForStageCompletionAsync(
-                transitionParent,
-                gameInput.MovePlayerForward,
-                gameInput.MovePlayerRight,
-                gameInput.MovePlayerBackward,
-                gameInput.MovePlayerLeft,
-                stage,
-                stageCamera,
-                id => idToObj[id],
-                players
-              )
-            ).Dispatch(ct);
-          return await exit.Dispatch(ct);
+          await Race(
+            WaitForReturnToTitleActionAsync(gameInput),
+            WaitForStageCompletionAsync(
+              gameInput.MovePlayerForward,
+              gameInput.MovePlayerRight,
+              gameInput.MovePlayerBackward,
+              gameInput.MovePlayerLeft,
+              stage,
+              stageCamera,
+              id => idToObj[id],
+              players
+            )
+          ).Dispatch(ct);
+          transitionParent.CreateChild(returnTransition, out var transition);
+          return await transition.CoverAsync().Dispatch(ct);
         }
       }
       finally
@@ -165,8 +164,7 @@ public sealed class GameView : MonoBehaviour
     });
   }
 
-  private AsyncFunc<AsyncFunc<AsyncAction>> WaitForStageCompletionAsync(
-    Transform transitionParent,
+  private AsyncAction WaitForStageCompletionAsync(
     InputAction moveForward,
     InputAction moveRight,
     InputAction moveBackward,
@@ -181,23 +179,13 @@ public sealed class GameView : MonoBehaviour
     while (true)
     {
       ct.ThrowIfCancellationRequested();
-      var animate =
-        await Race(
-          MovePlayerForInputAsync(
-            moveForward,
-            moveRight,
-            moveBackward,
-            moveLeft,
-            stage,
-            camera,
-            facing,
-            idToObj,
-            players
-          ),
-          UndoMovementForInputAsync(stage, facing, idToObj),
-          RedoMovementForInputAsync(stage, facing, idToObj)
-        ).Dispatch(ct);
-      await animate.Dispatch(ct);
+      await Race(
+        WaitForPlayerMoveInputAsync(moveForward, moveRight, moveBackward, moveLeft)
+          .OnWin(it =>
+            MovePlayersAsync(camera.CameraLocalInput(it), stage, facing, idToObj, players)),
+        Clicked(undoButton).OnWin(UndoMovementAsync(stage, facing, idToObj)),
+        Clicked(redoButton).OnWin(RedoMovementAsync(stage, facing, idToObj))
+      ).Dispatch(ct);
       if (stage.IsCleared)
       {
         musicSource.Stop();
@@ -207,28 +195,19 @@ public sealed class GameView : MonoBehaviour
           .Bind(x => gameClearOverlay.alpha = x)
           .ToValueTask(ct);
         await Delay(seconds: 1f).Dispatch(ct);
-        transitionParent.CreateChild(returnTransition, out var transition);
-        return transition.CoverAsync();
+        return;
       }
     }
   };
 
-  private AsyncFunc<AsyncAction> MovePlayerForInputAsync(
-    InputAction moveForward,
-    InputAction moveRight,
-    InputAction moveBackward,
-    InputAction moveLeft,
+  private AsyncAction MovePlayersAsync(
+    GameStage.Direction direction,
     GameStage stage,
-    StageCamera camera,
     PlayerFacing facing,
     Func<GameStage.EntityId, StageObject> idToObj,
     IReadOnlyCollection<PlayerStageObject> players
   ) => async ct =>
   {
-    var worldDirection =
-      await WaitForPlayerMoveInputAsync(moveForward, moveRight, moveBackward, moveLeft)
-        .Dispatch(ct);
-    var direction = camera.CameraLocalInput(worldDirection);
     var movements = stage.MovePlayers(direction);
     var bumped = movements.Count <= 0 && facing.Current == direction;
     if (movements.Count > 0)
@@ -239,31 +218,26 @@ public sealed class GameView : MonoBehaviour
     {
       facing.Turn(direction);
     }
+
+    undoButton.interactable = false;
+    redoButton.interactable = false;
+    if (movements.Count > 0)
+    {
+      await All(
+        movements.Select(entry =>
+          AnimatePathAsync(idToObj(entry.Key), entry.Value, rewind: false, direction))
+      ).Dispatch(ct);
+    }
+    else if (bumped)
+    {
+      await All(players.Select(it => it.BumpAsync(direction))).Dispatch(ct);
+    }
+    else
+    {
+      await All(players.Select(it => it.TurnAsync(direction))).Dispatch(ct);
+    }
     undoButton.interactable = stage.CanUndo;
     redoButton.interactable = stage.CanRedo;
-
-    return async ct1 =>
-    {
-      undoButton.interactable = false;
-      redoButton.interactable = false;
-      if (movements.Count > 0)
-      {
-        await All(
-          movements.Select(entry =>
-            AnimatePathAsync(idToObj(entry.Key), entry.Value, rewind: false, direction))
-        ).Dispatch(ct1);
-      }
-      else if (bumped)
-      {
-        await All(players.Select(it => it.BumpAsync(direction))).Dispatch(ct1);
-      }
-      else
-      {
-        await All(players.Select(it => it.TurnAsync(direction))).Dispatch(ct1);
-      }
-      undoButton.interactable = stage.CanUndo;
-      redoButton.interactable = stage.CanRedo;
-    };
   };
 
   private static AsyncFunc<GameStage.Direction> WaitForPlayerMoveInputAsync(
@@ -290,64 +264,51 @@ public sealed class GameView : MonoBehaviour
     };
   }
 
-  private AsyncFunc<AsyncAction> UndoMovementForInputAsync(
+  private AsyncAction UndoMovementAsync(
     GameStage stage,
     PlayerFacing facing,
     Func<GameStage.EntityId, StageObject> idToObj
   ) => async ct =>
   {
-    await Clicked(undoButton).Dispatch(ct);
     var undone = stage.Undo();
     if (undone.Count > 0)
     {
       facing.Undo();
     }
     var restored = facing.Current;
+    undoButton.interactable = false;
+    redoButton.interactable = false;
+    await All(
+      undone.Select(entry =>
+        AnimatePathAsync(idToObj(entry.Key), entry.Value, rewind: true, restored))
+    ).Dispatch(ct);
     undoButton.interactable = stage.CanUndo;
     redoButton.interactable = stage.CanRedo;
-    return async ct1 =>
-    {
-      undoButton.interactable = false;
-      redoButton.interactable = false;
-      await All(
-        undone.Select(entry =>
-          AnimatePathAsync(idToObj(entry.Key), entry.Value, rewind: true, restored))
-      ).Dispatch(ct1);
-      undoButton.interactable = stage.CanUndo;
-      redoButton.interactable = stage.CanRedo;
-    };
   };
 
-  private AsyncFunc<AsyncAction> RedoMovementForInputAsync(
+  private AsyncAction RedoMovementAsync(
     GameStage stage,
     PlayerFacing facing,
     Func<GameStage.EntityId, StageObject> idToObj
   ) => async ct =>
   {
-    await Clicked(redoButton).Dispatch(ct);
     var redone = stage.Redo();
     if (redone.Count > 0)
     {
       facing.Redo();
     }
     var restored = facing.Current;
+    undoButton.interactable = false;
+    redoButton.interactable = false;
+    await All(
+      redone.Select(entry =>
+        AnimatePathAsync(idToObj(entry.Key), entry.Value, rewind: false, restored))
+    ).Dispatch(ct);
     undoButton.interactable = stage.CanUndo;
     redoButton.interactable = stage.CanRedo;
-    return async ct1 =>
-    {
-      undoButton.interactable = false;
-      redoButton.interactable = false;
-      await All(
-        redone.Select(entry =>
-          AnimatePathAsync(idToObj(entry.Key), entry.Value, rewind: false, restored))
-      ).Dispatch(ct1);
-      undoButton.interactable = stage.CanUndo;
-      redoButton.interactable = stage.CanRedo;
-    };
   };
 
-  private AsyncFunc<AsyncFunc<AsyncAction>> WaitForReturnToTitleActionAsync(
-    Transform parent,
+  private AsyncAction WaitForReturnToTitleActionAsync(
     PlayerInputActions.GameActions inputAction
   ) => async ct =>
   {
@@ -363,8 +324,7 @@ public sealed class GameView : MonoBehaviour
           musicSource.UnPause();
           continue;
         case PauseView.Result.ReturnToTitle:
-          parent.CreateChild(returnTransition, out var transition);
-          return transition.CoverAsync();
+          return;
         default:
           throw new Exception($"Unknown {typeof(PauseView.Result)} type >.<");
       }

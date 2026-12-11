@@ -48,13 +48,13 @@ public sealed class PauseView : MonoBehaviour
       overlay.blocksRaycasts = true;
       await buttonGroup.FadeInAsync().Dispatch(ct);
 
-      var anim =
+      var ret =
         await Race(
-          WaitForResumeAction(uiInput),
-          WaitForReturnToTitleAction()
+          Race(buttonGroup.WaitForResumeButtonClickAsync(), Performed(uiInput.Cancel))
+            .OnWin(ResumeAsync()),
+          buttonGroup.WaitForReturnButtonClickAsync()
+            .OnWin(_ => Task.FromResult<Result>(new Result.ReturnToTitle()))
         ).Dispatch(ct);
-      overlay.interactable = false;
-      var ret = await anim.Dispatch(ct);
       resume = ret switch
       {
         Result.Resume => true,
@@ -76,32 +76,17 @@ public sealed class PauseView : MonoBehaviour
     }
   };
 
-  private AsyncFunc<AsyncFunc<Result>> WaitForResumeAction(
-    PlayerInputActions.UIActions inputAction
-  ) => async ct =>
+  private AsyncFunc<Result> ResumeAsync() => async ct =>
   {
-    await Race(
-      buttonGroup.WaitForResumeButtonClickAsync(),
-      Performed(inputAction.Cancel)
-    ).Dispatch(ct);
+    overlay.interactable = false;
+    await buttonGroup.FadeOutAsync().Dispatch(ct);
 
-    return async innerCt =>
-    {
-      await buttonGroup.FadeOutAsync().Dispatch(innerCt);
+    await LMotion.Create(overlay.alpha, 0f, fadeOutSeconds)
+      .WithEase(Ease.OutQuad)
+      .Bind(x => overlay.alpha = x)
+      .ToValueTask(ct);
 
-      await LMotion.Create(overlay.alpha, 0f, fadeOutSeconds)
-        .WithEase(Ease.OutQuad)
-        .Bind(x => overlay.alpha = x)
-        .ToValueTask(innerCt);
-
-      return new Result.Resume();
-    };
-  };
-
-  private AsyncFunc<AsyncFunc<Result>> WaitForReturnToTitleAction() => async ct =>
-  {
-    await buttonGroup.WaitForReturnButtonClickAsync().Dispatch(ct);
-    return _ => Task.FromResult<Result>(new Result.ReturnToTitle());
+    return new Result.Resume();
   };
 
   [Closed]

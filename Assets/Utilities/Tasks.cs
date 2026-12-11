@@ -12,6 +12,26 @@ public delegate Task AsyncAction(CancellationToken ct);
 
 public delegate Task<R> AsyncFunc<R>(CancellationToken ct);
 
+public readonly struct Racer
+{
+  internal AsyncFunc<AsyncAction> Run { get; }
+
+  internal Racer(AsyncFunc<AsyncAction> run)
+  {
+    Run = run;
+  }
+}
+
+public readonly struct Racer<R>
+{
+  internal AsyncFunc<AsyncFunc<R>> Run { get; }
+
+  internal Racer(AsyncFunc<AsyncFunc<R>> run)
+  {
+    Run = run;
+  }
+}
+
 public static class Tasks
 {
   public static Task Dispatch(this AsyncAction action, CancellationToken ct) => action(ct);
@@ -29,6 +49,12 @@ public static class Tasks
     button.onClick.AddListener(listener);
     return () => button.onClick.RemoveListener(listener);
   });
+
+  public static AsyncFunc<R> Clicked<R>(Button button, R result) => async ct =>
+  {
+    await Clicked(button).Dispatch(ct);
+    return result;
+  };
 
   public static AsyncAction Performed(InputAction action) => Once(signal =>
   {
@@ -60,6 +86,33 @@ public static class Tasks
 
   public static AsyncAction Race(IEnumerable<AsyncAction> actions) => async ct =>
     await Race(actions.Select(Unit)).Dispatch(ct);
+
+  public static AsyncAction Race(params Racer[] racers) => async ct =>
+  {
+    var onWin = await Race(racers.Select(it => it.Run)).Dispatch(ct);
+    await onWin.Dispatch(ct);
+  };
+
+  public static AsyncFunc<R> Race<R>(params Racer<R>[] racers) => async ct =>
+  {
+    var onWin = await Race(racers.Select(it => it.Run)).Dispatch(ct);
+    return await onWin.Dispatch(ct);
+  };
+
+  public static Racer OnWin(this AsyncAction trigger, AsyncAction body) => new(async ct =>
+  {
+    await trigger.Dispatch(ct);
+    return body;
+  });
+
+  public static Racer<R> OnWin<R>(this AsyncAction trigger, AsyncFunc<R> body) => new(async ct =>
+  {
+    await trigger.Dispatch(ct);
+    return body;
+  });
+
+  public static Racer OnWin<T>(this AsyncFunc<T> trigger, Func<T, AsyncAction> body) =>
+    new(async ct => body(await trigger.Dispatch(ct)));
 
   public static AsyncAction All(params AsyncAction[] actions) =>
     All((IEnumerable<AsyncAction>)actions);
