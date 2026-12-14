@@ -325,8 +325,6 @@ public sealed class GameView : MonoBehaviour
           continue;
         case PauseView.Result.ReturnToTitle:
           return;
-        default:
-          throw new Exception($"Unknown {typeof(PauseView.Result)} type >.<");
       }
     }
   };
