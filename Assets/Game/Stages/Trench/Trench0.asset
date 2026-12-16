@@ -14,33 +14,42 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameStage
   symbolTable: {fileID: 11400000, guid: be15ab6161398462d93e69d92e8f28fd, type: 2}
   cells:
-  - '.....
+  - '......
 
-    .....
+    ......
 
-    .....
+    ......
 
-    .....
+    ......
 
-    .....'
-  - '.....
+    ......'
+  - '.C.G..
 
-    .....
+    ...#G.
 
-    .....
+    .C....
 
-    ...CS
+    SB....
 
-    .....'
-  - '#$..G
+    .B....'
+  - '.$#$#$
 
-    $#...
+    .#$#$#
 
-    .....
+    .$#.#$
 
-    $#B#$
+    $#$#$#
 
-    #$...'
+    #$#$#$'
+  - '#$#$#$
+
+    $#$#$#
+
+    #$#$#$
+
+    $#$#$#
+
+    #$#$#$'
   groundPrefab: {fileID: 7147285430464931746, guid: 921b4f74cd0094be59d91ee7abf83f0c, type: 3}
   stageCameraPrefab: {fileID: 7554876856681007308, guid: 3cb5bf34d2514ffe9ead7b382b650a33, type: 3}
   music: {fileID: 8300000, guid: 19ec0d0e8942b42d78d758bda16f08e4, type: 3}
