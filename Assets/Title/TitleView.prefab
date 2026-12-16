@@ -678,6 +678,11 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 58d02fcce9f842018d2b212d76155a27, type: 2}
     - {fileID: 11400000, guid: 7c812155624f24d9290e2705b5c5bc13, type: 2}
   - stages:
+    - {fileID: 11400000, guid: 6e234e72634a4b86bfdebef6e978b8df, type: 2}
+    - {fileID: 11400000, guid: d15b8c14f742477d8fffceaa2e1aba5f, type: 2}
+    - {fileID: 11400000, guid: 387025523c054e6685c9dea57d3b4bca, type: 2}
+    - {fileID: 11400000, guid: be48f09a819f4a1fa5f99c04a95d3d9d, type: 2}
+  - stages:
     - {fileID: 11400000, guid: eae34bfa0a0d424b8fe0737da1e8d571, type: 2}
     - {fileID: 11400000, guid: e172c1ed41524467a7227b2b8bed260e, type: 2}
     - {fileID: 11400000, guid: f2bebd0106d84a04ab0f16d832ad1ed2, type: 2}
