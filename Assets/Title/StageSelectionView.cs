@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TatsuyaMukai.ClosedSwitch;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,23 +12,68 @@ public sealed class StageSelectionView : MonoBehaviour
   private CanvasGroup group;
 
   [SerializeField]
-  private List<StageEntry> stages;
+  private List<StageButton> stageButtons;
+
+  [SerializeField]
+  private List<World> worlds;
+
+  [SerializeField]
+  private Button previousButton;
+
+  [SerializeField]
+  private CanvasGroup previousGroup;
+
+  [SerializeField]
+  private Button nextButton;
+
+  [SerializeField]
+  private CanvasGroup nextGroup;
 
   [SerializeField]
   private Button backButton;
 
   public AsyncFunc<Result> ShowAsync() => async ct =>
   {
+    var world = 0;
+    ShowWorld(world);
     group.SetVisible(true);
-    var result =
-      await Race(
-        stages
-          .Select(it => Clicked<Result>(it.Button, new Result.Selected(it.Stage)))
-          .Append(Clicked<Result>(backButton, new Result.Back()))
-      ).Dispatch(ct);
-    group.SetVisible(false);
-    return result;
+    while (true)
+    {
+      var choice =
+        await Race(
+          stageButtons
+            .Zip(
+              worlds[world].Stages,
+              (it, stage) => Clicked<Choice>(it.Button, new Choice.Finish(new Result.Selected(stage)))
+            )
+            .Append(Clicked<Choice>(previousButton, new Choice.Turn(-1)))
+            .Append(Clicked<Choice>(nextButton, new Choice.Turn(1)))
+            .Append(Clicked<Choice>(backButton, new Choice.Finish(new Result.Back())))
+        ).Dispatch(ct);
+      switch (choice)
+      {
+        case Choice.Turn(var offset):
+          world += offset;
+          ShowWorld(world);
+          continue;
+        case Choice.Finish(var result):
+          group.SetVisible(false);
+          return result;
+      }
+    }
   };
+
+  private void ShowWorld(int world)
+  {
+    var stageCount = worlds[world].Stages.Count;
+    foreach (var (it, i) in stageButtons.Select((it, i) => (it, i)))
+    {
+      it.Button.gameObject.SetActive(i < stageCount);
+      it.Label.text = $"{world + 1} - {i + 1}";
+    }
+    previousGroup.SetVisible(0 < world);
+    nextGroup.SetVisible(world < worlds.Count - 1);
+  }
 
   [Closed]
   public abstract record Result
@@ -39,17 +85,36 @@ public sealed class StageSelectionView : MonoBehaviour
     public sealed record Back : Result;
   }
 
+  [Closed]
+  private abstract record Choice
+  {
+    private Choice() { }
+
+    public sealed record Turn(int Offset) : Choice;
+
+    public sealed record Finish(Result Result) : Choice;
+  }
+
   [Serializable]
-  public struct StageEntry
+  public struct StageButton
   {
     [SerializeField]
     private Button button;
 
     [SerializeField]
-    private GameStagePreset stage;
+    private TMP_Text label;
 
     public readonly Button Button => button;
 
-    public readonly GameStagePreset Stage => stage;
+    public readonly TMP_Text Label => label;
+  }
+
+  [Serializable]
+  public struct World
+  {
+    [SerializeField]
+    private List<GameStagePreset> stages;
+
+    public readonly IReadOnlyList<GameStagePreset> Stages => stages;
   }
 }

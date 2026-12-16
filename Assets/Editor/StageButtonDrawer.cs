@@ -2,14 +2,14 @@ using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine.UIElements;
 
-[CustomPropertyDrawer(typeof(StageSelectionView.StageEntry))]
-internal sealed class StageEntryDrawer : PropertyDrawer
+[CustomPropertyDrawer(typeof(StageSelectionView.StageButton))]
+internal sealed class StageButtonDrawer : PropertyDrawer
 {
   public override VisualElement CreatePropertyGUI(SerializedProperty property)
   {
     var row = new VisualElement { style = { flexDirection = FlexDirection.Row } };
     row.Add(Field("button"));
-    row.Add(Field("stage"));
+    row.Add(Field("label"));
     return row;
 
     PropertyField Field(string name) =>
