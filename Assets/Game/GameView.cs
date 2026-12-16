@@ -23,6 +23,9 @@ public sealed class GameView : MonoBehaviour
   private Prefab<TransitionView> returnTransition;
 
   [SerializeField]
+  private Prefab<TransitionView> retryTransition;
+
+  [SerializeField]
   private Button undoButton;
 
   [SerializeField]
@@ -78,7 +81,14 @@ public sealed class GameView : MonoBehaviour
               return new Result.ReturnToTitle();
             }
           ).Dispatch(ct);
-          transitionParent.CreateChild(returnTransition, out var transition);
+          transitionParent.CreateChild(
+            result switch
+            {
+              Result.Retry => retryTransition,
+              Result.ReturnToTitle => returnTransition,
+            },
+            out var transition
+          );
           return (result, await transition.CoverAsync().Dispatch(ct));
         }
       }
