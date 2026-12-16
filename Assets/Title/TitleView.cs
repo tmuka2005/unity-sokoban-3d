@@ -42,14 +42,19 @@ public sealed class TitleView : MonoBehaviour
   private CreditsView credits;
 
   [SerializeField]
+  private OptionsView options;
+
+  [SerializeField]
   private Prefab<TransitionView> startTransition;
 
-  public AsyncFunc<(GameStagePreset result, AsyncAction fadeIn)> PlayAsync(
+  public AsyncFunc<(GameStagePreset result, AsyncAction fadeIn, Preferences pref)> PlayAsync(
     Transform transitionParent,
-    AsyncAction fadeIn
+    AsyncAction fadeIn,
+    Preferences pref
   ) => async ct =>
   {
     await fadeIn.Dispatch(ct);
+    options.ApplyVolumes(pref);
     music.Play();
     await LMotion.Create(overlay.alpha, 1f, overlayShowSeconds)
       .WithEase(overlayEase)
@@ -57,11 +62,12 @@ public sealed class TitleView : MonoBehaviour
       .ToValueTask(ct);
     overlay.blocksRaycasts = true;
     overlay.interactable = true;
-    return await WaitForActionAsync(transitionParent).Dispatch(ct);
+    return await WaitForActionAsync(transitionParent, pref).Dispatch(ct);
   };
 
-  private AsyncFunc<(GameStagePreset, AsyncAction)> WaitForActionAsync(
-    Transform transitionParent
+  private AsyncFunc<(GameStagePreset, AsyncAction, Preferences)> WaitForActionAsync(
+    Transform transitionParent,
+    Preferences pref
   ) => async ct =>
   {
     while (true)
@@ -78,6 +84,13 @@ public sealed class TitleView : MonoBehaviour
               StageSelectionView.Result.Back => new MenuResult.ReturnToMenu(),
             };
           }),
+          Clicked(settingsButton).OnWin<MenuResult>(async ct1 =>
+          {
+            submitSound.Play();
+            menuGroup.SetVisible(false);
+            pref = await options.ShowAsync(pref).Dispatch(ct1);
+            return new MenuResult.ReturnToMenu();
+          }),
           Clicked(creditsButton).OnWin<MenuResult>(async ct1 =>
           {
             submitSound.Play();
@@ -91,7 +104,7 @@ public sealed class TitleView : MonoBehaviour
         case MenuResult.StartGame(var stage):
           submitSound.Play();
           transitionParent.CreateChild(startTransition, out var transition);
-          return (stage, await transition.CoverAsync().Dispatch(ct));
+          return (stage, await transition.CoverAsync().Dispatch(ct), pref);
         case MenuResult.ReturnToMenu:
           cancelSound.Play();
           menuGroup.SetVisible(true);

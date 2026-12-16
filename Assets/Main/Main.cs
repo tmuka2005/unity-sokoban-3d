@@ -5,7 +5,7 @@ internal static class Main
 {
   private static AsyncAction MainAsync(Transform root, AssetRegistry assets) => async ct =>
   {
-    var preferences = assets.DefaultPreferences.Value;
+    var preferences = Preferences.Load(assets.DefaultPreferences.Value);
     root.CreateChild(
       assets.ApplicationEnterTransition,
       out var appEnterTransition
@@ -17,10 +17,11 @@ internal static class Main
       GameStagePreset stage;
       using (root.CreateChild(assets.TitleView, out var title))
       {
-        (stage, fadeIn) =
+        (stage, fadeIn, preferences) =
           await title.PlayAsync(
             transitionParent: root,
-            fadeIn: fadeIn
+            fadeIn: fadeIn,
+            pref: preferences
           ).Dispatch(ct);
       }
       GameView.Result result;

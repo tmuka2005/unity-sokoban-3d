@@ -159,7 +159,7 @@ public sealed class GameView : MonoBehaviour
       var current = ctx.ReadValue<Vector2>();
       if (previous is { } last)
       {
-        var delta = (current - last) / Screen.height;
+        var delta = (current - last) / Screen.height * pref.CameraSensitivity;
         camera.Orbit(
           deltaYaw: delta.x * pref.CameraYawDegreesPerScreenHeight,
           deltaPitch: delta.y * pref.CameraPitchDegreesPerScreenHeight

@@ -165,7 +165,7 @@ AudioSource:
   m_GameObject: {fileID: 1648995256745705753}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -1486393200567817519, guid: 63606bcdc18a2489fae50a9fa9e49c40, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: df62d6559a0ec43549b0bc4dc510abd8, type: 3}
   m_PlayOnAwake: 0
@@ -474,7 +474,7 @@ AudioSource:
   m_GameObject: {fileID: 3056410436512896933}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -1486393200567817519, guid: 63606bcdc18a2489fae50a9fa9e49c40, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: df62d6559a0ec43549b0bc4dc510abd8, type: 3}
   m_PlayOnAwake: 0
@@ -674,7 +674,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 49937bbfc34d0414bb0246132d907d17, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sokoban::PlayerStageObject
-  rules: 0300000001000000
+  rules: 0300000001000000i
   rewindDurationMultiplier: 0.5
   walkSeconds: 0.2
   walkSound: {fileID: 1576962414965509971}
@@ -685,6 +685,7 @@ MonoBehaviour:
   climbDurationMultiplier: 0.6
   rotateAnimationSeconds: 0.1
   bumpSound: {fileID: 0}
+  bumpSeconds: 0.1
   bumpDistance: 0.25
   bumpHeight: 0.4
 --- !u!1 &7009393290076247232
