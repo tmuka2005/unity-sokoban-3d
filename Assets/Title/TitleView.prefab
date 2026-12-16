@@ -529,7 +529,7 @@ MonoBehaviour:
   - button: {fileID: 3563312332630753187}
     stage: {fileID: 11400000, guid: f3b105f8f35d54834aa443dde3b5818a, type: 2}
   - button: {fileID: 8941319273885077320}
-    stage: {fileID: 11400000, guid: 7c812155624f24d9290e2705b5c5bc13, type: 2}
+    stage: {fileID: 11400000, guid: 32cbff87cac34f498c9fe15ec6920fd9, type: 2}
   backButton: {fileID: 5309858417815885756}
 --- !u!1 &755114140214608963
 GameObject:

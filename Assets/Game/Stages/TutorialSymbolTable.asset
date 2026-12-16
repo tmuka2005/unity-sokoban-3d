@@ -48,3 +48,5 @@ MonoBehaviour:
     prefab: {fileID: 5114083548128612202, guid: b05d13d467d254ccdaa1bb3c411dd497, type: 3}
   - symbol: 77
     prefab: {fileID: 5114083548128612202, guid: c27414a0bd2f84d25abd1b65cbb823e4, type: 3}
+  - symbol: 103
+    prefab: {fileID: 5114083548128612202, guid: 8d1b40cf6889422f9c8397db37095c17, type: 3}
