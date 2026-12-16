@@ -12,6 +12,9 @@ public sealed class PauseViewButtonGroup : MonoBehaviour
   private Button resumeButton;
 
   [SerializeField]
+  private Button retryButton;
+
+  [SerializeField]
   private Button returnToTitleButton;
 
   [SerializeField]
@@ -82,6 +85,8 @@ public sealed class PauseViewButtonGroup : MonoBehaviour
   };
 
   public AsyncAction WaitForResumeButtonClickAsync() => Clicked(resumeButton);
+
+  public AsyncAction WaitForRetryButtonClickAsync() => Clicked(retryButton);
 
   public AsyncAction WaitForReturnButtonClickAsync() => Clicked(returnToTitleButton);
 }

@@ -52,12 +52,15 @@ public sealed class PauseView : MonoBehaviour
         await Race(
           Race(buttonGroup.WaitForResumeButtonClickAsync(), Performed(uiInput.Cancel))
             .OnWin(ResumeAsync()),
+          buttonGroup.WaitForRetryButtonClickAsync()
+            .OnWin(_ => Task.FromResult<Result>(new Result.Retry())),
           buttonGroup.WaitForReturnButtonClickAsync()
             .OnWin(_ => Task.FromResult<Result>(new Result.ReturnToTitle()))
         ).Dispatch(ct);
       resume = ret switch
       {
         Result.Resume => true,
+        Result.Retry => false,
         Result.ReturnToTitle => false,
       };
 
@@ -95,6 +98,8 @@ public sealed class PauseView : MonoBehaviour
     private Result() { }
 
     public sealed record Resume : Result;
+
+    public sealed record Retry : Result;
 
     public sealed record ReturnToTitle : Result;
   }

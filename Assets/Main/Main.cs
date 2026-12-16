@@ -10,30 +10,33 @@ internal static class Main
       assets.ApplicationEnterTransition,
       out var appEnterTransition
     );
-    var titleEnterFadeIn = appEnterTransition.CoverInstant();
+    var fadeIn = appEnterTransition.CoverInstant();
     while (true)
     {
       ct.ThrowIfCancellationRequested();
       GameStagePreset stage;
-      AsyncAction gameFadeIn;
       using (root.CreateChild(assets.TitleView, out var title))
       {
-        (stage, gameFadeIn) =
+        (stage, fadeIn) =
           await title.PlayAsync(
             transitionParent: root,
-            fadeIn: titleEnterFadeIn
+            fadeIn: fadeIn
           ).Dispatch(ct);
       }
-      using (root.CreateChild(assets.GameView, out var game))
+      GameView.Result result;
+      do
       {
-        titleEnterFadeIn =
-          await game.PlayAsync(
-            transitionParent: root,
-            fadeIn: gameFadeIn,
-            preset: stage,
-            pref: preferences
-          ).Dispatch(ct);
-      }
+        using (root.CreateChild(assets.GameView, out var game))
+        {
+          (result, fadeIn) =
+            await game.PlayAsync(
+              transitionParent: root,
+              fadeIn: fadeIn,
+              preset: stage,
+              pref: preferences
+            ).Dispatch(ct);
+        }
+      } while (result is GameView.Result.Retry);
     }
   };
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using LitMotion;
+using TatsuyaMukai.ClosedSwitch;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -33,7 +34,7 @@ public sealed class GameView : MonoBehaviour
   [SerializeField]
   private AudioSource seSource;
 
-  public AsyncFunc<AsyncAction> PlayAsync(
+  public AsyncFunc<(Result result, AsyncAction fadeIn)> PlayAsync(
     Transform transitionParent,
     AsyncAction fadeIn,
     GameStagePreset preset,
@@ -60,21 +61,25 @@ public sealed class GameView : MonoBehaviour
 
         using (OrbitCameraForInput(gameInput.MoveCamera, stageCamera, pref))
         {
-          await Race(
-            WaitForReturnToTitleActionAsync(gameInput),
-            WaitForStageCompletionAsync(
-              gameInput.MovePlayerForward,
-              gameInput.MovePlayerRight,
-              gameInput.MovePlayerBackward,
-              gameInput.MovePlayerLeft,
-              stage,
-              stageCamera,
-              id => idToObj[id],
-              players
-            )
+          var result = await Race<Result>(
+            WaitForPauseMenuExitAsync(gameInput),
+            async ct1 =>
+            {
+              await WaitForStageCompletionAsync(
+                gameInput.MovePlayerForward,
+                gameInput.MovePlayerRight,
+                gameInput.MovePlayerBackward,
+                gameInput.MovePlayerLeft,
+                stage,
+                stageCamera,
+                id => idToObj[id],
+                players
+              ).Dispatch(ct1);
+              return new Result.ReturnToTitle();
+            }
           ).Dispatch(ct);
           transitionParent.CreateChild(returnTransition, out var transition);
-          return await transition.CoverAsync().Dispatch(ct);
+          return (result, await transition.CoverAsync().Dispatch(ct));
         }
       }
       finally
@@ -308,7 +313,7 @@ public sealed class GameView : MonoBehaviour
     redoButton.interactable = stage.CanRedo;
   };
 
-  private AsyncAction WaitForReturnToTitleActionAsync(
+  private AsyncFunc<Result> WaitForPauseMenuExitAsync(
     PlayerInputActions.GameActions inputAction
   ) => async ct =>
   {
@@ -323,8 +328,10 @@ public sealed class GameView : MonoBehaviour
         case PauseView.Result.Resume:
           musicSource.UnPause();
           continue;
+        case PauseView.Result.Retry:
+          return new Result.Retry();
         case PauseView.Result.ReturnToTitle:
-          return;
+          return new Result.ReturnToTitle();
       }
     }
   };
@@ -406,6 +413,16 @@ public sealed class GameView : MonoBehaviour
           rewind
         ),
     };
+  }
+
+  [Closed]
+  public abstract record Result
+  {
+    private Result() { }
+
+    public sealed record Retry : Result;
+
+    public sealed record ReturnToTitle : Result;
   }
 
   private sealed class PlayerFacing
