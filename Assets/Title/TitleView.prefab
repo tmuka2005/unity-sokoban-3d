@@ -677,6 +677,11 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 32cbff87cac34f498c9fe15ec6920fd9, type: 2}
     - {fileID: 11400000, guid: 58d02fcce9f842018d2b212d76155a27, type: 2}
     - {fileID: 11400000, guid: 7c812155624f24d9290e2705b5c5bc13, type: 2}
+  - stages:
+    - {fileID: 11400000, guid: eae34bfa0a0d424b8fe0737da1e8d571, type: 2}
+    - {fileID: 11400000, guid: e172c1ed41524467a7227b2b8bed260e, type: 2}
+    - {fileID: 11400000, guid: f2bebd0106d84a04ab0f16d832ad1ed2, type: 2}
+    - {fileID: 11400000, guid: 949a8ac659664f169a9bb2b9f007d0ce, type: 2}
   previousButton: {fileID: 7700604428318735511}
   previousGroup: {fileID: 5277272267181357578}
   nextButton: {fileID: 6924318549250976453}
