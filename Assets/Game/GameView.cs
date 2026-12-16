@@ -191,16 +191,24 @@ public sealed class GameView : MonoBehaviour
   ) => async ct =>
   {
     var facing = new PlayerFacing();
+    GameStage.Direction? queued = null;
     while (true)
     {
       ct.ThrowIfCancellationRequested();
-      await Race(
-        WaitForPlayerMoveInputAsync(moveForward, moveRight, moveBackward, moveLeft)
-          .OnWin(it =>
-            MovePlayersAsync(camera.CameraLocalInput(it), stage, facing, idToObj, players)),
-        Clicked(undoButton).OnWin(UndoMovementAsync(stage, facing, idToObj)),
-        Clicked(redoButton).OnWin(RedoMovementAsync(stage, facing, idToObj))
-      ).Dispatch(ct);
+      if (queued is { } next)
+      {
+        queued = null;
+        await MoveWhileQueueingAsync(next).Dispatch(ct);
+      }
+      else
+      {
+        await Race(
+          WaitForPlayerMoveInputAsync(moveForward, moveRight, moveBackward, moveLeft)
+            .OnWin(it => MoveWhileQueueingAsync(camera.CameraLocalInput(it))),
+          Clicked(undoButton).OnWin(UndoMovementAsync(stage, facing, idToObj)),
+          Clicked(redoButton).OnWin(RedoMovementAsync(stage, facing, idToObj))
+        ).Dispatch(ct);
+      }
       if (stage.IsCleared)
       {
         musicSource.Stop();
@@ -213,6 +221,22 @@ public sealed class GameView : MonoBehaviour
         return;
       }
     }
+
+    AsyncAction MoveWhileQueueingAsync(GameStage.Direction direction) => async ct1 =>
+    {
+      using (
+        OnPlayerMoveInput(
+          moveForward,
+          moveRight,
+          moveBackward,
+          moveLeft,
+          it => queued = camera.CameraLocalInput(it)
+        )
+      )
+      {
+        await MovePlayersAsync(direction, stage, facing, idToObj, players).Dispatch(ct1);
+      }
+    };
   };
 
   private AsyncAction MovePlayersAsync(
@@ -277,6 +301,34 @@ public sealed class GameView : MonoBehaviour
       await Performed(action).Dispatch(ct);
       return direction;
     };
+  }
+
+  private static IDisposable OnPlayerMoveInput(
+    InputAction moveForward,
+    InputAction moveRight,
+    InputAction moveBackward,
+    InputAction moveLeft,
+    Action<GameStage.Direction> callback
+  )
+  {
+    var listeners = new (InputAction action, Action<InputAction.CallbackContext> listener)[]
+    {
+      (moveForward, _ => callback(GameStage.Direction.PlusZ)),
+      (moveRight, _ => callback(GameStage.Direction.PlusX)),
+      (moveBackward, _ => callback(GameStage.Direction.MinusZ)),
+      (moveLeft, _ => callback(GameStage.Direction.MinusX)),
+    };
+    foreach (var (action, listener) in listeners)
+    {
+      action.performed += listener;
+    }
+    return new Disposable(() =>
+    {
+      foreach (var (action, listener) in listeners)
+      {
+        action.performed -= listener;
+      }
+    });
   }
 
   private AsyncAction UndoMovementAsync(
