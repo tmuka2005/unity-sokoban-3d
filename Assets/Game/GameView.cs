@@ -205,8 +205,8 @@ public sealed class GameView : MonoBehaviour
             input.MovePlayerLeft
           )
             .OnWin(it => MoveWhileQueueingAsync(camera.CameraLocalInput(it))),
-          Clicked(undoButton).OnWin(UndoMovementAsync(stage, facing, idToObj)),
-          Clicked(redoButton).OnWin(RedoMovementAsync(stage, facing, idToObj))
+          HistoryInput(undoButton, input.Undo).OnWin(UndoMovementAsync(stage, facing, idToObj)),
+          HistoryInput(redoButton, input.Redo).OnWin(RedoMovementAsync(stage, facing, idToObj))
         ).Dispatch(ct);
       }
       if (exit != null)
@@ -218,6 +218,9 @@ public sealed class GameView : MonoBehaviour
         return await PlayClearAnimationAsync().Dispatch(ct);
       }
     }
+
+    static AsyncAction HistoryInput(Button button, InputAction shortcut) =>
+      button.interactable ? Race(Clicked(button), Performed(shortcut)) : Never;
 
     async System.Threading.Tasks.Task ShowMenuAsync(System.Threading.CancellationToken token)
     {
