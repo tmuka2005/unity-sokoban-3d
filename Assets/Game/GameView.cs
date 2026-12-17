@@ -65,21 +65,17 @@ public sealed class GameView : MonoBehaviour
         using (OrbitCameraForInput(gameInput.MoveCamera, stageCamera, pref))
         {
           var result = await Race<Result>(
-            WaitForPauseMenuExitAsync(gameInput),
-            async ct1 =>
-            {
-              await WaitForStageCompletionAsync(
-                gameInput.MovePlayerForward,
-                gameInput.MovePlayerRight,
-                gameInput.MovePlayerBackward,
-                gameInput.MovePlayerLeft,
-                stage,
-                stageCamera,
-                id => idToObj[id],
-                players
-              ).Dispatch(ct1);
-              return new Result.ReturnToTitle();
-            }
+            WaitForPauseMenuExitAsync(gameInput).AsRacer(),
+            WaitForStageCompletionAsync(
+              gameInput.MovePlayerForward,
+              gameInput.MovePlayerRight,
+              gameInput.MovePlayerBackward,
+              gameInput.MovePlayerLeft,
+              stage,
+              stageCamera,
+              id => idToObj[id],
+              players
+            ).OnWin(PlayClearAnimationAsync())
           ).Dispatch(ct);
           transitionParent.CreateChild(
             result switch
@@ -211,13 +207,6 @@ public sealed class GameView : MonoBehaviour
       }
       if (stage.IsCleared)
       {
-        musicSource.Stop();
-        gameClearSound.Play();
-        await LMotion.Create(gameClearOverlay.alpha, 0.9f, 2f)
-          .WithEase(Ease.OutQuad)
-          .Bind(x => gameClearOverlay.alpha = x)
-          .ToValueTask(ct);
-        await Delay(seconds: 1f).Dispatch(ct);
         return;
       }
     }
@@ -237,6 +226,18 @@ public sealed class GameView : MonoBehaviour
         await MovePlayersAsync(direction, stage, facing, idToObj, players).Dispatch(ct1);
       }
     };
+  };
+
+  private AsyncFunc<Result> PlayClearAnimationAsync() => async ct =>
+  {
+    musicSource.Stop();
+    gameClearSound.Play();
+    await LMotion.Create(gameClearOverlay.alpha, 0.9f, 2f)
+      .WithEase(Ease.OutQuad)
+      .Bind(x => gameClearOverlay.alpha = x)
+      .ToValueTask(ct);
+    await Delay(seconds: 1f).Dispatch(ct);
+    return new Result.ReturnToTitle();
   };
 
   private AsyncAction MovePlayersAsync(

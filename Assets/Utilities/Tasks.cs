@@ -99,6 +99,12 @@ public static class Tasks
     return await onWin.Dispatch(ct);
   };
 
+  public static Racer<T> AsRacer<T>(this AsyncFunc<T> trigger) => new(async ct =>
+  {
+    var result = await trigger.Dispatch(ct);
+    return _ => Task.FromResult(result);
+  });
+
   public static Racer OnWin(this AsyncAction trigger, AsyncAction body) => new(async ct =>
   {
     await trigger.Dispatch(ct);
