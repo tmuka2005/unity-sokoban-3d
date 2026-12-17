@@ -7,6 +7,13 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "Game/GameStagePreset")]
 public sealed class GameStagePreset : ScriptableObject
 {
+  [SerializeField, HideInInspector]
+  private string id;
+
+  public string Id => !string.IsNullOrEmpty(id)
+    ? id
+    : throw new InvalidOperationException($"Missing stage ID: {name}");
+
   [SerializeField]
   private StageSymbolTable symbolTable;
 
@@ -87,6 +94,12 @@ public sealed class GameStagePreset : ScriptableObject
 
   private void OnValidate()
   {
+#if UNITY_EDITOR
+    if (UnityEditor.AssetDatabase.TryGetGUIDAndLocalFileIdentifier(this, out var guid, out long _))
+    {
+      id = guid;
+    }
+#endif
     _ = GetGameObjectPositions();
     _sizeCache = null;
     // Debug.Log($"Current stage size: {Size}");

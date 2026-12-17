@@ -5,6 +5,8 @@ internal static class Main
 {
   private static AsyncAction MainAsync(Transform root, AssetRegistry assets) => async ct =>
   {
+    var catalog = assets.StageCatalog;
+    var progress = new StageProgress();
     var preferences = Preferences.Load(assets.DefaultPreferences.Value);
     root.CreateChild(
       assets.ApplicationEnterTransition,
@@ -14,19 +16,21 @@ internal static class Main
     while (true)
     {
       ct.ThrowIfCancellationRequested();
-      GameStagePreset stage;
+      StagePosition position;
       using (root.CreateChild(assets.TitleView, out var title))
       {
-        (stage, fadeIn, preferences) =
+        (position, fadeIn, preferences) =
           await title.PlayAsync(
+            catalog, progress,
             transitionParent: root,
             fadeIn: fadeIn,
             pref: preferences
           ).Dispatch(ct);
       }
-      GameView.Result result;
-      do
+      while (true)
       {
+        var stage = catalog.GetStage(position);
+        GameView.Result result;
         using (root.CreateChild(assets.GameView, out var game))
         {
           (result, fadeIn) =
@@ -37,7 +41,21 @@ internal static class Main
               pref: preferences
             ).Dispatch(ct);
         }
-      } while (result is GameView.Result.Retry);
+        if (result is GameView.Result.Retry)
+        {
+          continue;
+        }
+        if (result is GameView.Result.Cleared)
+        {
+          progress.MarkCleared(stage);
+          if (catalog.GetNext(position) is { } next)
+          {
+            position = next;
+            continue;
+          }
+        }
+        break;
+      }
     }
   };
 

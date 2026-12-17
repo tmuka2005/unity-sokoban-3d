@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 367cb0af7830547fe959169ee26d636e, type: 3}
   m_Name: Tutorial2
   m_EditorClassIdentifier: Assembly-CSharp::GameStage
+  id: 58d02fcce9f842018d2b212d76155a27
   symbolTable: {fileID: 11400000, guid: 484808234f09c4f1eaff1b69d05825b9, type: 2}
   cells:
   - '......

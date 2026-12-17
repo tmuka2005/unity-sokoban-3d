@@ -19,3 +19,4 @@ MonoBehaviour:
   gameView:
     asset: {fileID: 2428248757518579982, guid: 165814a5c29234daba629f84ead85649, type: 3}
   defaultPreferences: {fileID: 11400000, guid: ecce9b675d0c943b0b3341f4a04b8216, type: 2}
+  stageCatalog: {fileID: 11400000, guid: cd1f57adcebe4d1b97e8f049ece31c2f, type: 2}

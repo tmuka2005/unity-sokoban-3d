@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 367cb0af7830547fe959169ee26d636e, type: 3}
   m_Name: Trench3
   m_EditorClassIdentifier: Assembly-CSharp::GameStage
+  id: be48f09a819f4a1fa5f99c04a95d3d9d
   symbolTable: {fileID: 11400000, guid: be15ab6161398462d93e69d92e8f28fd, type: 2}
   cells:
   - '......

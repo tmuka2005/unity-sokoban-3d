@@ -1,8 +1,6 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using TatsuyaMukai.ClosedSwitch;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,10 +10,12 @@ public sealed class StageSelectionView : MonoBehaviour
   private CanvasGroup group;
 
   [SerializeField]
-  private List<StageButton> stageButtons;
+  private Transform entries;
 
   [SerializeField]
-  private List<World> worlds;
+  private Prefab<StageButton> stageButton;
+
+  private readonly List<StageButton> _buttons = new();
 
   [SerializeField]
   private Button previousButton;
@@ -32,20 +32,20 @@ public sealed class StageSelectionView : MonoBehaviour
   [SerializeField]
   private Button backButton;
 
-  public AsyncFunc<Result> ShowAsync(AsyncAction cancel) => async ct =>
+  public AsyncFunc<Result> ShowAsync(
+    StageCatalog catalog,
+    StageProgress progress,
+    AsyncAction cancel
+  ) => async ct =>
   {
     var world = 0;
-    ShowWorld(world);
     group.SetVisible(true);
     while (true)
     {
+      var choices = ShowWorld(world, catalog, progress);
       var choice =
         await Race(
-          stageButtons
-            .Zip(
-              worlds[world].Stages,
-              (it, stage) => Clicked<Choice>(it.Button, new Choice.Finish(new Result.Selected(stage)))
-            )
+          choices
             .Append(Clicked<Choice>(previousButton, new Choice.Turn(-1)))
             .Append(Clicked<Choice>(nextButton, new Choice.Turn(1)))
             .Append(async token =>
@@ -58,7 +58,6 @@ public sealed class StageSelectionView : MonoBehaviour
       {
         case Choice.Turn(var offset):
           world += offset;
-          ShowWorld(world);
           continue;
         case Choice.Finish(var result):
           group.SetVisible(false);
@@ -67,16 +66,31 @@ public sealed class StageSelectionView : MonoBehaviour
     }
   };
 
-  private void ShowWorld(int world)
+  private List<AsyncFunc<Choice>> ShowWorld(int world, StageCatalog catalog, StageProgress progress)
   {
-    var stageCount = worlds[world].Stages.Count;
-    foreach (var (it, i) in stageButtons.Select((it, i) => (it, i)))
+    var choices = new List<AsyncFunc<Choice>>();
+    var count = catalog.StageCount(world);
+    while (_buttons.Count < count)
     {
-      it.Button.gameObject.SetActive(i < stageCount);
-      it.Label.text = $"{world + 1} - {i + 1}";
+      entries.CreateChild(stageButton, out var view);
+      view.transform.SetSiblingIndex(_buttons.Count);
+      _buttons.Add(view);
     }
-    previousGroup.SetVisible(0 < world);
-    nextGroup.SetVisible(world < worlds.Count - 1);
+    for (var i = 0; i < _buttons.Count; i++)
+    {
+      var view = _buttons[i];
+      view.gameObject.SetActive(i < count);
+      if (i >= count)
+      {
+        continue;
+      }
+      var position = new StagePosition(world, i);
+      view.Show(position, progress.IsCleared(catalog.GetStage(position)));
+      choices.Add(Clicked<Choice>(view.Button, new Choice.Finish(new Result.Selected(position))));
+    }
+    previousGroup.SetVisible(world > 0);
+    nextGroup.SetVisible(world + 1 < catalog.WorldCount);
+    return choices;
   }
 
   [Closed]
@@ -84,7 +98,7 @@ public sealed class StageSelectionView : MonoBehaviour
   {
     private Result() { }
 
-    public sealed record Selected(GameStagePreset Stage) : Result;
+    public sealed record Selected(StagePosition Position) : Result;
 
     public sealed record Back : Result;
   }
@@ -97,28 +111,5 @@ public sealed class StageSelectionView : MonoBehaviour
     public sealed record Turn(int Offset) : Choice;
 
     public sealed record Finish(Result Result) : Choice;
-  }
-
-  [Serializable]
-  public struct StageButton
-  {
-    [SerializeField]
-    private Button button;
-
-    [SerializeField]
-    private TMP_Text label;
-
-    public readonly Button Button => button;
-
-    public readonly TMP_Text Label => label;
-  }
-
-  [Serializable]
-  public struct World
-  {
-    [SerializeField]
-    private List<GameStagePreset> stages;
-
-    public readonly IReadOnlyList<GameStagePreset> Stages => stages;
   }
 }

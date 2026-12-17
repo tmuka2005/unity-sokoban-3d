@@ -15,7 +15,12 @@ public sealed class AssetRegistry : ScriptableObject
   [SerializeField]
   private DefaultPreferences defaultPreferences;
 
+  [SerializeField]
+  private StageCatalog stageCatalog;
+
   // ===
+
+  public StageCatalog StageCatalog => stageCatalog;
 
   public Prefab<TransitionView> ApplicationEnterTransition => applicationEnterTransition;
 

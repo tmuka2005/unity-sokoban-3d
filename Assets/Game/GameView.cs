@@ -78,6 +78,7 @@ public sealed class GameView : MonoBehaviour
             result switch
             {
               Result.Retry => retryTransition,
+              Result.Cleared => returnTransition,
               Result.ReturnToTitle => returnTransition,
             },
             out var transition
@@ -274,7 +275,7 @@ public sealed class GameView : MonoBehaviour
       .Bind(x => gameClearOverlay.alpha = x)
       .ToValueTask(ct);
     await Delay(seconds: 1f).Dispatch(ct);
-    return new Result.ReturnToTitle();
+    return new Result.Cleared();
   };
 
   private AsyncAction MovePlayersAsync(
@@ -487,6 +488,8 @@ public sealed class GameView : MonoBehaviour
   public abstract record Result
   {
     private Result() { }
+
+    public sealed record Cleared : Result;
 
     public sealed record Retry : Result;
 

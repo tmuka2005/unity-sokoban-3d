@@ -47,7 +47,9 @@ public sealed class TitleView : MonoBehaviour
   [SerializeField]
   private Prefab<TransitionView> startTransition;
 
-  public AsyncFunc<(GameStagePreset result, AsyncAction fadeIn, Preferences pref)> PlayAsync(
+  public AsyncFunc<(StagePosition result, AsyncAction fadeIn, Preferences pref)> PlayAsync(
+    StageCatalog catalog,
+    StageProgress progress,
     Transform transitionParent,
     AsyncAction fadeIn,
     Preferences pref
@@ -62,10 +64,12 @@ public sealed class TitleView : MonoBehaviour
       .ToValueTask(ct);
     overlay.blocksRaycasts = true;
     overlay.interactable = true;
-    return await WaitForActionAsync(transitionParent, pref).Dispatch(ct);
+    return await WaitForActionAsync(catalog, progress, transitionParent, pref).Dispatch(ct);
   };
 
-  private AsyncFunc<(GameStagePreset, AsyncAction, Preferences)> WaitForActionAsync(
+  private AsyncFunc<(StagePosition, AsyncAction, Preferences)> WaitForActionAsync(
+    StageCatalog catalog,
+    StageProgress progress,
     Transform transitionParent,
     Preferences pref
   ) => async ct =>
@@ -84,7 +88,7 @@ public sealed class TitleView : MonoBehaviour
           {
             submitSound.Play();
             menuGroup.SetVisible(false);
-            return await stageSelection.ShowAsync(cancel).Dispatch(ct1) switch
+            return await stageSelection.ShowAsync(catalog, progress, cancel).Dispatch(ct1) switch
             {
               StageSelectionView.Result.Selected(var stage) => new MenuResult.StartGame(stage),
               StageSelectionView.Result.Back => new MenuResult.ReturnToMenu(),
@@ -124,7 +128,7 @@ public sealed class TitleView : MonoBehaviour
   {
     private MenuResult() { }
 
-    public sealed record StartGame(GameStagePreset Stage) : MenuResult;
+    public sealed record StartGame(StagePosition Stage) : MenuResult;
 
     public sealed record ReturnToMenu : MenuResult;
   }
