@@ -32,7 +32,7 @@ public sealed class StageSelectionView : MonoBehaviour
   [SerializeField]
   private Button backButton;
 
-  public AsyncFunc<Result> ShowAsync() => async ct =>
+  public AsyncFunc<Result> ShowAsync(AsyncAction cancel) => async ct =>
   {
     var world = 0;
     ShowWorld(world);
@@ -48,7 +48,11 @@ public sealed class StageSelectionView : MonoBehaviour
             )
             .Append(Clicked<Choice>(previousButton, new Choice.Turn(-1)))
             .Append(Clicked<Choice>(nextButton, new Choice.Turn(1)))
-            .Append(Clicked<Choice>(backButton, new Choice.Finish(new Result.Back())))
+            .Append(async token =>
+            {
+              await Race(Clicked(backButton), cancel).Dispatch(token);
+              return new Choice.Finish(new Result.Back());
+            })
         ).Dispatch(ct);
       switch (choice)
       {

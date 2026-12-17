@@ -9,10 +9,10 @@ public sealed class CreditsView : MonoBehaviour
   [SerializeField]
   private Button backButton;
 
-  public AsyncAction ShowAsync() => async ct =>
+  public AsyncAction ShowAsync(AsyncAction cancel) => async ct =>
   {
     group.SetVisible(true);
-    await Clicked(backButton).Dispatch(ct);
+    await Race(Clicked(backButton), cancel).Dispatch(ct);
     group.SetVisible(false);
   };
 }

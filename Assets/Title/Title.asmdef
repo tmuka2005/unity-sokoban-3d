@@ -3,6 +3,8 @@
     "rootNamespace": "",
     "references": [
         "Utilities",
+        "Input",
+        "Unity.InputSystem",
         "Transition",
         "Preferences",
         "Game",

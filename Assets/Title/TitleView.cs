@@ -70,6 +70,12 @@ public sealed class TitleView : MonoBehaviour
     Preferences pref
   ) => async ct =>
   {
+    using var inputActions = new PlayerInputActions();
+    var uiInput = inputActions.UI;
+    uiInput.Enable();
+    using var disableInput = new Disposable(uiInput.Disable);
+    var cancel = Performed(uiInput.Cancel);
+
     while (true)
     {
       var result =
@@ -78,7 +84,7 @@ public sealed class TitleView : MonoBehaviour
           {
             submitSound.Play();
             menuGroup.SetVisible(false);
-            return await stageSelection.ShowAsync().Dispatch(ct1) switch
+            return await stageSelection.ShowAsync(cancel).Dispatch(ct1) switch
             {
               StageSelectionView.Result.Selected(var stage) => new MenuResult.StartGame(stage),
               StageSelectionView.Result.Back => new MenuResult.ReturnToMenu(),
@@ -88,14 +94,14 @@ public sealed class TitleView : MonoBehaviour
           {
             submitSound.Play();
             menuGroup.SetVisible(false);
-            pref = await options.ShowAsync(pref).Dispatch(ct1);
+            pref = await options.ShowAsync(pref, cancel).Dispatch(ct1);
             return new MenuResult.ReturnToMenu();
           }),
           Clicked(creditsButton).OnWin<MenuResult>(async ct1 =>
           {
             submitSound.Play();
             menuGroup.SetVisible(false);
-            await credits.ShowAsync().Dispatch(ct1);
+            await credits.ShowAsync(cancel).Dispatch(ct1);
             return new MenuResult.ReturnToMenu();
           })
         ).Dispatch(ct);

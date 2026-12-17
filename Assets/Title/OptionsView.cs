@@ -25,7 +25,7 @@ public sealed class OptionsView : MonoBehaviour
 
   public void ApplyVolumes(Preferences pref) => pref.ApplyVolumes(mixer);
 
-  public AsyncFunc<Preferences> ShowAsync(Preferences pref) => async ct =>
+  public AsyncFunc<Preferences> ShowAsync(Preferences pref, AsyncAction cancel) => async ct =>
   {
     cameraSensitivitySlider.SetValueWithoutNotify(pref.CameraSensitivity);
     musicVolumeSlider.SetValueWithoutNotify(pref.MusicVolume);
@@ -48,7 +48,7 @@ public sealed class OptionsView : MonoBehaviour
     }))
     {
       group.SetVisible(true);
-      await Clicked(backButton).Dispatch(ct);
+      await Race(Clicked(backButton), cancel).Dispatch(ct);
       group.SetVisible(false);
     }
 
