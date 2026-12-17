@@ -32,6 +32,9 @@ public sealed class GameView : MonoBehaviour
   private Button redoButton;
 
   [SerializeField]
+  private Button menuButton;
+
+  [SerializeField]
   private AudioSource musicSource;
 
   [SerializeField]
@@ -64,18 +67,12 @@ public sealed class GameView : MonoBehaviour
 
         using (OrbitCameraForInput(gameInput.MoveCamera, stageCamera, pref))
         {
-          var result = await Race<Result>(
-            WaitForPauseMenuExitAsync(gameInput).AsRacer(),
-            WaitForStageCompletionAsync(
-              gameInput.MovePlayerForward,
-              gameInput.MovePlayerRight,
-              gameInput.MovePlayerBackward,
-              gameInput.MovePlayerLeft,
-              stage,
-              stageCamera,
-              id => idToObj[id],
-              players
-            ).OnWin(PlayClearAnimationAsync())
+          var result = await PlayStageAsync(
+            gameInput,
+            stage,
+            stageCamera,
+            id => idToObj[id],
+            players
           ).Dispatch(ct);
           transitionParent.CreateChild(
             result switch
@@ -175,17 +172,15 @@ public sealed class GameView : MonoBehaviour
     });
   }
 
-  private AsyncAction WaitForStageCompletionAsync(
-    InputAction moveForward,
-    InputAction moveRight,
-    InputAction moveBackward,
-    InputAction moveLeft,
+  private AsyncFunc<Result> PlayStageAsync(
+    PlayerInputActions.GameActions input,
     GameStage stage,
     StageCamera camera,
     Func<GameStage.EntityId, StageObject> idToObj,
     IReadOnlyCollection<PlayerStageObject> players
   ) => async ct =>
   {
+    Result exit = null;
     var facing = new PlayerFacing();
     GameStage.Direction? queued = null;
     while (true)
@@ -198,16 +193,48 @@ public sealed class GameView : MonoBehaviour
       }
       else
       {
+        menuButton.interactable = true;
+        undoButton.interactable = stage.CanUndo;
+        redoButton.interactable = stage.CanRedo;
         await Race(
-          WaitForPlayerMoveInputAsync(moveForward, moveRight, moveBackward, moveLeft)
+          Race(Performed(input.Pause), Clicked(menuButton)).OnWin(ShowMenuAsync),
+          WaitForPlayerMoveInputAsync(
+            input.MovePlayerForward,
+            input.MovePlayerRight,
+            input.MovePlayerBackward,
+            input.MovePlayerLeft
+          )
             .OnWin(it => MoveWhileQueueingAsync(camera.CameraLocalInput(it))),
           Clicked(undoButton).OnWin(UndoMovementAsync(stage, facing, idToObj)),
           Clicked(redoButton).OnWin(RedoMovementAsync(stage, facing, idToObj))
         ).Dispatch(ct);
       }
+      if (exit != null)
+      {
+        return exit;
+      }
       if (stage.IsCleared)
       {
-        return;
+        return await PlayClearAnimationAsync().Dispatch(ct);
+      }
+    }
+
+    async System.Threading.Tasks.Task ShowMenuAsync(System.Threading.CancellationToken token)
+    {
+      DisableButtons();
+      musicSource.Pause();
+      var choice = await pauseView.ShowAndWaitForAction(seSource, input).Dispatch(token);
+      switch (choice)
+      {
+        case PauseView.Result.Resume:
+          musicSource.UnPause();
+          break;
+        case PauseView.Result.Retry:
+          exit = new Result.Retry();
+          break;
+        case PauseView.Result.ReturnToTitle:
+          exit = new Result.ReturnToTitle();
+          break;
       }
     }
 
@@ -215,10 +242,10 @@ public sealed class GameView : MonoBehaviour
     {
       using (
         OnPlayerMoveInput(
-          moveForward,
-          moveRight,
-          moveBackward,
-          moveLeft,
+          input.MovePlayerForward,
+          input.MovePlayerRight,
+          input.MovePlayerBackward,
+          input.MovePlayerLeft,
           it => queued = camera.CameraLocalInput(it)
         )
       )
@@ -227,6 +254,13 @@ public sealed class GameView : MonoBehaviour
       }
     };
   };
+
+  private void DisableButtons()
+  {
+    undoButton.interactable = false;
+    redoButton.interactable = false;
+    menuButton.interactable = false;
+  }
 
   private AsyncFunc<Result> PlayClearAnimationAsync() => async ct =>
   {
@@ -259,8 +293,7 @@ public sealed class GameView : MonoBehaviour
       facing.Turn(direction);
     }
 
-    undoButton.interactable = false;
-    redoButton.interactable = false;
+    DisableButtons();
     if (movements.Count > 0)
     {
       await All(
@@ -276,8 +309,6 @@ public sealed class GameView : MonoBehaviour
     {
       await All(players.Select(it => it.TurnAsync(direction))).Dispatch(ct);
     }
-    undoButton.interactable = stage.CanUndo;
-    redoButton.interactable = stage.CanRedo;
   };
 
   private static AsyncFunc<GameStage.Direction> WaitForPlayerMoveInputAsync(
@@ -344,14 +375,11 @@ public sealed class GameView : MonoBehaviour
       facing.Undo();
     }
     var restored = facing.Current;
-    undoButton.interactable = false;
-    redoButton.interactable = false;
+    DisableButtons();
     await All(
       undone.Select(entry =>
         AnimatePathAsync(idToObj(entry.Key), entry.Value, rewind: true, restored))
     ).Dispatch(ct);
-    undoButton.interactable = stage.CanUndo;
-    redoButton.interactable = stage.CanRedo;
   };
 
   private AsyncAction RedoMovementAsync(
@@ -366,37 +394,11 @@ public sealed class GameView : MonoBehaviour
       facing.Redo();
     }
     var restored = facing.Current;
-    undoButton.interactable = false;
-    redoButton.interactable = false;
+    DisableButtons();
     await All(
       redone.Select(entry =>
         AnimatePathAsync(idToObj(entry.Key), entry.Value, rewind: false, restored))
     ).Dispatch(ct);
-    undoButton.interactable = stage.CanUndo;
-    redoButton.interactable = stage.CanRedo;
-  };
-
-  private AsyncFunc<Result> WaitForPauseMenuExitAsync(
-    PlayerInputActions.GameActions inputAction
-  ) => async ct =>
-  {
-    while (true)
-    {
-      ct.ThrowIfCancellationRequested();
-      await Performed(inputAction.Pause).Dispatch(ct);
-      musicSource.Pause();
-      var pauseResult = await pauseView.ShowAndWaitForAction(seSource, inputAction).Dispatch(ct);
-      switch (pauseResult)
-      {
-        case PauseView.Result.Resume:
-          musicSource.UnPause();
-          continue;
-        case PauseView.Result.Retry:
-          return new Result.Retry();
-        case PauseView.Result.ReturnToTitle:
-          return new Result.ReturnToTitle();
-      }
-    }
   };
 
   private static AsyncAction AnimatePathAsync(
