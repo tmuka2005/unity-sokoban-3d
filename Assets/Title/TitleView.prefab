@@ -3527,7 +3527,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Camera Sensitivity
+  m_text: Mouse Sensitivity
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: bbacda74a59144330ab1d896788b90de, type: 2}
   m_sharedMaterial: {fileID: 2100000, guid: a6e5d9666d041431e855752b7500cc26, type: 2}
