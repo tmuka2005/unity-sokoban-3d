@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: Trench0
   m_EditorClassIdentifier: Assembly-CSharp::GameStage
   id: 6e234e72634a4b86bfdebef6e978b8df
-  symbolTable: {fileID: 11400000, guid: be15ab6161398462d93e69d92e8f28fd, type: 2}
+  symbolTable: {fileID: 11400000, guid: 062518f0f167c4caeb2bb0ab5f334d33, type: 2}
   cells:
   - '.....
 
     .....
 
-    .....
+    ..W..
 
     .....
 
