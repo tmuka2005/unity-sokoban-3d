@@ -19,4 +19,4 @@ Google [Material Symbols](https://fonts.google.com/icons) ([Apache License 2.0](
 - `Assets/Game/arrow_forward.svg` -> redo
 - `Assets/Game/menu.svg` -> menu
 - `Assets/Game/StageObjects/place_item.svg` -> place_item
-- `Assets/Game/Guides/mouse.svg` -> touchpad_mouse（ガイド表示用に `mouse_sdf.png` に変換）
+- `Assets/Game/Guides/mouse.svg` -> mouse と 360（左ボタンを塗りつぶし、回転矢印を加工して合成。ガイド表示用に `mouse_sdf.png` に変換）
