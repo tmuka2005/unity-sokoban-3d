@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using LitMotion;
 using TatsuyaMukai.ClosedSwitch;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -12,6 +13,9 @@ public sealed class GameView : MonoBehaviour
 {
   [SerializeField]
   private PauseView pauseView;
+
+  [SerializeField]
+  private TMP_Text stageIntro;
 
   [SerializeField]
   private CanvasGroup gameClearOverlay;
@@ -44,6 +48,7 @@ public sealed class GameView : MonoBehaviour
     Transform transitionParent,
     AsyncAction fadeIn,
     GameStagePreset preset,
+    StagePosition? introPosition,
     Preferences pref
   ) => async ct =>
   {
@@ -58,10 +63,28 @@ public sealed class GameView : MonoBehaviour
       var gameInput = inputAction.Game;
       try
       {
+        if (introPosition is { } position)
+        {
+          stageIntro.text = $"STAGE {position.Label}";
+          stageIntro.alpha = 0f;
+          stageIntro.gameObject.SetActive(true);
+          LMotion.Create(0f, 1f, 0.3f)
+            .WithEase(Ease.OutQuad)
+            .Bind(alpha => stageIntro.alpha = alpha)
+            .AddTo(this);
+        }
         await Delay(seconds: 0.25f).Dispatch(ct);
         musicSource.clip = preset.Music;
         musicSource.Play();
         await Delay(seconds: 0.75f).Dispatch(ct);
+        if (introPosition.HasValue)
+        {
+          LMotion.Create(1f, 0f, 0.65f)
+            .WithEase(Ease.InQuad)
+            .WithOnComplete(() => stageIntro.gameObject.SetActive(false))
+            .Bind(alpha => stageIntro.alpha = alpha)
+            .AddTo(this);
+        }
         await fadeIn.Dispatch(ct);
         gameInput.Enable();
 

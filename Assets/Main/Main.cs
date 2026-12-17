@@ -27,6 +27,7 @@ internal static class Main
             pref: preferences
           ).Dispatch(ct);
       }
+      var retry = false;
       while (true)
       {
         var stage = catalog.GetStage(position);
@@ -38,10 +39,12 @@ internal static class Main
               transitionParent: root,
               fadeIn: fadeIn,
               preset: stage,
+              introPosition: retry ? null : position,
               pref: preferences
             ).Dispatch(ct);
         }
-        if (result is GameView.Result.Retry)
+        retry = result is GameView.Result.Retry;
+        if (retry)
         {
           continue;
         }
