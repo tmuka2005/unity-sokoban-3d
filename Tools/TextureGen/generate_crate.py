@@ -1,145 +1,93 @@
-"""木箱テクスチャ (Albedo / Normal) を生成する。
-
-ハイトマップを組み立て、そこから Albedo と Normal を同時に出力する。
-1 面 = 1 タイルなのでシームレス化はしていない (縁は枠が隠す)。
-"""
+"""Crate 用の Albedo と Normal を生成する。"""
 
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+OUT = Path(__file__).resolve().parents[2] / "Assets/Game/StageObjects"
 SIZE = 512
-OUT_DIR = Path(__file__).resolve().parents[2] / "Assets" / "Images"
-
-PLANK_COUNT = 4
-GROOVE_WIDTH = 0.008  # 板と板の間の溝の半幅 (UV)
-FRAME_WIDTH = 0.085  # 外周枠の幅 (UV)
-BRACE_WIDTH = 0.042  # バッテンの半幅 (UV)
-
-WOOD_BASE = np.array([0.72, 0.53, 0.33])
-WOOD_TRIM = np.array([0.60, 0.42, 0.25])  # 枠とバッテン
-NAIL_COLOR = np.array([0.28, 0.26, 0.24])
-
-PLANK_STEPS = np.array([1.00, 0.93, 1.06])  # 板の明度はこの段階だけを取る
-PLANK_ORDER = [0, 2, 1, 0, 2, 1]  # 隣り合う板が同じ明度にならない並び
-NORMAL_STRENGTH = 6.0
+SATURATION = 0.78
 
 
-def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
-    t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
+def inside(distance, width=0.008):
+    t = np.clip(0.5 - distance / width, 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-def value_noise(shape: tuple[int, int], cells: tuple[int, int], rng) -> np.ndarray:
-    """低解像度の乱数をバイリニア補間で拡大した値ノイズ。cells は (y, x) の格子数。"""
-    grid = rng.random((cells[0] + 1, cells[1] + 1))
-    img = Image.fromarray((grid * 255).astype(np.uint8), mode="L")
-    img = img.resize((shape[1] + 1, shape[0] + 1), Image.BILINEAR)
-    return np.asarray(img, dtype=np.float64)[: shape[0], : shape[1]] / 255.0
+def build():
+    rng = np.random.default_rng(42)
+    v, u = np.indices((SIZE, SIZE)) + 0.5
+    x, y = abs(u - 256), abs(v - 256)
+    edge = 256 - np.maximum(x, y)
+
+    def grain(w, h):
+        samples = rng.standard_normal((h, w)).astype("float32")
+        return np.asarray(Image.fromarray(samples).resize((SIZE, SIZE), Image.Resampling.BICUBIC))
+
+    def rect(a, b, w, h, radius=0):
+        dx, dy = abs(a) - w + radius, abs(b) - h + radius
+        return np.hypot(dx.clip(0), dy.clip(0)) + np.minimum(np.maximum(dx, dy), 0) - radius
+
+    rgb = np.zeros((SIZE, SIZE, 3))
+    height = np.zeros_like(x)
+
+    # 距離場を重ねて色と高さを同じ輪郭に沿わせる。高さはピクセル単位。
+    def layer(distance, color, level, bevel=3):
+        mask = inside(distance, bevel)
+        rgb[:] += (color - rgb) * mask[..., None]
+        height[:] += (level - height) * mask
+
+    # 段の筋、折り目、角の潰れ
+    rgb[:] = [205, 155, 96]
+    ripple = np.cos(u * np.pi / 7)
+    height[:] = 0.22 * ripple
+    fold = edge + 1.6 * grain(32, 32)
+    layer(fold - 19, [222, 174, 112], 0)
+    layer(fold - 13, [165, 112, 68], -2)
+    layer(fold - 8, [192, 137, 82], -2)
+    for n in range(7):
+        crease = abs((256 - x) * rng.uniform(0.4, 1.7) - (256 - y) + 2 * grain(25, 25))
+        layer(np.maximum(crease - 1, 440 + n * 7 - x - y), [159, 110, 69], -1)
+    # 繊維入りガムテープと蓋の継ぎ目
+    tape = x - 57 + grain(5, 40)
+    layer(tape - 3, [133, 99, 62], 0)
+    layer(tape, [65, 136, 136], 1)
+    layer(tape + 6, [88, 157, 149], 1)
+    rgb[tape < 0] += (6 * np.cos(u * 1.2) + 4 * np.cos(v * 0.8))[tape < 0, None]
+    layer(x - 4, [43, 95, 100], -1)
+    # 略式の荷札とバーコード
+    a, b = u - 390 + 0.07 * (v - 151), v - 151 - 0.07 * (u - 390)
+    label = rect(a, b, 65, 83, 5)
+    layer(label - 2, [151, 110, 67], 0)
+    layer(label, [239, 224, 192], 0.7)
+    ink = [74, 70, 59]
+    layer(rect(a, b + 57, 53, 13), [55, 117, 116], 0.7)
+    for i, length in enumerate([94, 72, 85, 49]):
+        layer(rect(a + 52 - length / 2, b + 28 - 12 * i, length / 2, 2), ink, 0.7)
+    pos = -51
+    while pos < 49:
+        width = rng.integers(2, 6)
+        layer(rect(a - pos, b - 46, width / 2, 21), ink, 0.7, 1)
+        pos += width + rng.integers(2, 5)
+    # 左下の識別用ライン
+    for pos in (88, 107, 126):
+        layer(rect(u - pos, v - 402, 5, 36), [139, 96, 60], 0)
+    tone = 1 + 0.03 * ripple + 0.04 * grain(15, 15) + 0.055 * grain(512, 512)
+    tone *= 0.8 + 0.2 * inside(6 - edge, 12)
+    luma = (rgb @ [0.2126, 0.7152, 0.0722])[..., None]
+    rgb = luma + SATURATION * (rgb - luma)
+    return rgb * tone[..., None] / 255, height / SIZE
 
 
-def wood_grain(shape: tuple[int, int], rng) -> np.ndarray:
-    """縦方向に伸びた木目。x 方向に高周波、y 方向に低周波。"""
-    grain = np.zeros(shape)
-    for octave, weight in ((1, 0.55), (2, 0.28), (4, 0.17)):
-        grain += weight * value_noise(shape, (4 * octave, 48 * octave), rng)
-    return grain - grain.mean()
-
-
-def build() -> tuple[np.ndarray, np.ndarray]:
-    rng = np.random.default_rng(20260819)
-
-    v, u = np.meshgrid(
-        np.linspace(0.0, 1.0, SIZE, endpoint=False) + 0.5 / SIZE,
-        np.linspace(0.0, 1.0, SIZE, endpoint=False) + 0.5 / SIZE,
-        indexing="ij",
-    )
-    v = 1.0 - v  # 画像は上が row 0、UV は上が v=1
-
-    # --- 縦板 -------------------------------------------------------------
-    plank_pos = u * PLANK_COUNT
-    plank_index = np.floor(plank_pos).astype(int)
-    edge_dist = np.minimum(plank_pos % 1.0, 1.0 - plank_pos % 1.0) / PLANK_COUNT
-    groove = 1.0 - smoothstep(GROOVE_WIDTH * 0.4, GROOVE_WIDTH, edge_dist)
-
-    order = [PLANK_ORDER[i % len(PLANK_ORDER)] for i in range(PLANK_COUNT)]
-    plank_shade = PLANK_STEPS[order]
-    plank_lift = rng.uniform(-0.012, 0.012, PLANK_COUNT)
-
-    # --- 外周枠 -----------------------------------------------------------
-    border = np.minimum(np.minimum(u, 1.0 - u), np.minimum(v, 1.0 - v))
-    frame = 1.0 - smoothstep(FRAME_WIDTH - 0.012, FRAME_WIDTH, border)
-
-    # --- バッテン ---------------------------------------------------------
-    inner = FRAME_WIDTH
-    span = 1.0 - 2.0 * inner
-    iu, iv = (u - inner) / span, (v - inner) / span
-    diag_a = np.abs(iu - iv) / np.sqrt(2.0) * span
-    diag_b = np.abs(iu + iv - 1.0) / np.sqrt(2.0) * span
-    inside = (iu > -0.02) & (iu < 1.02) & (iv > -0.02) & (iv < 1.02)
-    brace = np.where(
-        inside,
-        1.0 - smoothstep(BRACE_WIDTH - 0.010, BRACE_WIDTH, np.minimum(diag_a, diag_b)),
-        0.0,
-    )
-
-    # --- 釘 ---------------------------------------------------------------
-    nail_spots = [
-        (inner * 1.6, inner * 1.6), (1.0 - inner * 1.6, inner * 1.6),
-        (inner * 1.6, 1.0 - inner * 1.6), (1.0 - inner * 1.6, 1.0 - inner * 1.6),
-        (0.5, 0.5),
-        (0.5, inner * 0.5), (0.5, 1.0 - inner * 0.5),
-        (inner * 0.5, 0.5), (1.0 - inner * 0.5, 0.5),
-    ]
-    nails = np.zeros((SIZE, SIZE))
-    for nx, ny in nail_spots:
-        dist = np.hypot(u - nx, v - ny)
-        nails = np.maximum(nails, 1.0 - smoothstep(0.008, 0.012, dist))
-
-    grain = wood_grain((SIZE, SIZE), rng)
-
-    # --- ハイトマップ -----------------------------------------------------
-    height = np.full((SIZE, SIZE), 0.50)
-    height += plank_lift[np.clip(plank_index, 0, PLANK_COUNT - 1)]
-    height -= 0.20 * groove
-    height += grain * 0.018
-    trim = np.maximum(frame, brace)
-    height = np.maximum(height, 0.50 + 0.22 * trim + grain * 0.010)
-    height += 0.05 * nails
-
-    # --- アルベド ---------------------------------------------------------
-    albedo = np.broadcast_to(WOOD_BASE, (SIZE, SIZE, 3)).copy()
-    albedo *= plank_shade[np.clip(plank_index, 0, PLANK_COUNT - 1)][..., None]
-    albedo = np.where(trim[..., None] > 0.5, WOOD_TRIM, albedo)
-    albedo *= (1.0 + grain * 0.55)[..., None]
-    albedo *= (1.0 - 0.55 * groove * (1.0 - trim))[..., None]  # 溝の影
-    albedo *= (1.0 - 0.18 * smoothstep(0.55, 0.0, height))[..., None]  # 低い所を軽く暗く
-    albedo = np.where(nails[..., None] > 0.5, NAIL_COLOR, albedo)
-
-    return np.clip(albedo, 0.0, 1.0), height
-
-
-def height_to_normal(height: np.ndarray) -> np.ndarray:
-    dx = np.gradient(height, axis=1) * SIZE / NORMAL_STRENGTH
-    dy = np.gradient(height, axis=0) * SIZE / NORMAL_STRENGTH
-    # 法線 = (-dh/du, -dh/dv, 1)。row は v の逆向きなので dy の符号はそのまま。
+def main():
+    rgb, height = build()
+    dy, dx = np.gradient(height, 1 / SIZE)
     normal = np.stack([-dx, dy, np.ones_like(height)], axis=-1)
     normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
-    return normal * 0.5 + 0.5
-
-
-def save(array: np.ndarray, name: str) -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    path = OUT_DIR / name
-    Image.fromarray((np.clip(array, 0.0, 1.0) * 255).round().astype(np.uint8)).save(path)
-    print(f"wrote {path}")
-
-
-def main() -> None:
-    albedo, height = build()
-    save(albedo, "CrateAlbedo.png")
-    save(height_to_normal(height), "CrateNormal.png")
+    for name, data in [("Albedo", rgb), ("Normal", normal * 0.5 + 0.5)]:
+        pixels = (np.clip(data, 0, 1) * 255).round().astype(np.uint8)
+        Image.fromarray(pixels).save(OUT / f"Crate{name}.png")
 
 
 if __name__ == "__main__":

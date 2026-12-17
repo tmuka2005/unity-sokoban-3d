@@ -12,7 +12,9 @@ python3 -m venv .venv
 ## 実行
 
 ```sh
-.venv/bin/python generate_crate.py  # 木箱  → Assets/Images/Crate*.png
+.venv/bin/python generate_box.py    # 木箱 → Assets/Game/StageObjects/Box*.png
+.venv/bin/python generate_crate.py  # 段ボール → Assets/Game/StageObjects/Crate*.png
+.venv/bin/python generate_crate_mesh.py  # 段ボールの形状 → Assets/Game/StageObjects/Carton.obj
 .venv/bin/python generate_floor.py  # 床    → Assets/Images/Floor*.png
 ```
 
