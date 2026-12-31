@@ -32,9 +32,10 @@ archive=$(unity_api --retry 3 "$builds/$number/artifacts" |
     if length == 1 then .[0] else error("Expected one WebGL archive") end')
 cd "$RUNNER_TEMP"
 [[ "$archive" == "$builds/$number/download/"* ]]
-unity_api -L --proto '=https' --retry 3 "$archive" -o web.zip
+signed_url=$(unity_api --retry 3 "$archive" | jq -er .)
+curl -fsSL --proto '=https' --retry 3 "$signed_url" -o web.zip
 unzip -q web.zip -d web
-root=$(find web -type f -name index.html -exec dirname {} \;)
+root=web/webgl-main
 [[ -d "$root/Build" ]]
 mkdir site
 cp -R "$root/index.html" "$root/Build" "$root/TemplateData" site/
