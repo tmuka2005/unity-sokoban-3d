@@ -31,7 +31,8 @@ archive=$(unity_api --retry 3 "$builds/$number/artifacts" |
   jq -er '[.[] | select(.primary) | .files[] | select(.filename | endswith(".zip")) | .href] |
     if length == 1 then .[0] else error("Expected one WebGL archive") end')
 cd "$RUNNER_TEMP"
-curl -fsSL --proto '=https' --retry 3 "$archive" -o web.zip
+[[ "$archive" == "$builds/$number/download/"* ]]
+unity_api -L --proto '=https' --retry 3 "$archive" -o web.zip
 unzip -q web.zip -d web
 root=$(find web -type f -name index.html -exec dirname {} \;)
 [[ -d "$root/Build" ]]
