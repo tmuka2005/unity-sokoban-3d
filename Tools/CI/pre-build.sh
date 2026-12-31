@@ -12,5 +12,5 @@ fi
 
 mkdir -p Temp
 tools=$(mktemp -d ./Temp/NuGet.XXXXXXXX)
-dotnet tool install NuGetForUnity.Cli --version 4.5.0 --tool-path "$tools"
+dotnet tool install NuGetForUnity.Cli --version 4.5.0 --configfile Assets/NuGet.config --tool-path "$tools"
 DOTNET_ROLL_FORWARD=Major "$tools/nugetforunity" restore .
